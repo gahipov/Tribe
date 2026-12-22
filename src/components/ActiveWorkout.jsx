@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import Lesson from "@/components/Lesson";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { lessonFor } from "@/lib/courses";
+import ShareDay from "@/components/ShareDay";
 import Sky from "@/components/Sky";
 
 // Returns last session weight (kg) and whether progression is available — does NOT auto-apply
@@ -155,7 +156,10 @@ function Summary({ day, elapsed, saved, bests, onClose }) {
             </ul>
           </div>
         )}
-        <Button variant="sun" size="lg" className="mt-auto w-full" onClick={onClose}>Done</Button>
+        <div className="mt-auto grid gap-2 pt-6">
+          <ShareDay variant="sun" className="w-full" onPosted={onClose} />
+          <Button size="lg" className="w-full bg-white/10 text-bone" onClick={onClose}>Done</Button>
+        </div>
       </div>
     </div>
   );

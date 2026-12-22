@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import LogMealDialog from "@/components/LogMealDialog";
 import MoveCard from "@/components/MoveCard";
 import { Bar, Count, Tick } from "@/components/Motion";
+import ShareDay from "@/components/ShareDay";
 import Sky from "@/components/Sky";
 import { TribeLogo } from "@/components/TribeLogo";
 
@@ -190,6 +191,7 @@ export default function Today() {
           <ul className="divide-y divide-char/[0.07] overflow-hidden rounded-[24px] bg-card shadow-card">
             {HABITS.map((h) => <li key={h.id}>{renderHabit(h)}</li>)}
           </ul>
+          <ShareDay day={log[today]} className="mt-3 w-full" />
         </Section>
         <MoveCard workouts={workouts} />
         <WeekStrip days={week} />

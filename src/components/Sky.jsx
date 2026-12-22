@@ -99,6 +99,32 @@ function groundColor(element) {
   return [1, 1, 1];
 }
 
+// One still picture of the same sunrise, or null when the phone can't draw it
+export function paintSky(width, height, { progress, horizon, sunX }) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const gl = canvas.getContext("webgl", { alpha: false, antialias: false, preserveDrawingBuffer: true });
+  const program = gl && compile(gl);
+  if (!program) return null;
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const corner = gl.getAttribLocation(program, "a");
+  gl.enableVertexAttribArray(corner);
+  gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
+  gl.uniform2f(gl.getUniformLocation(program, "size"), width, height);
+  for (const [name, value] of Object.entries({ time: 20, progress, flare: 0, horizon, sunX, fade: 0 })) gl.uniform1f(gl.getUniformLocation(program, name), value);
+  gl.viewport(0, 0, width, height);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  const picture = document.createElement("canvas");
+  picture.width = width;
+  picture.height = height;
+  picture.getContext("2d").drawImage(canvas, 0, 0);
+  gl.getExtension("WEBGL_lose_context")?.loseContext(); // phones allow only a few at once
+  return picture;
+}
+
 const FRAME_MS = 1000 / 30;
 
 // `progress` runs from 0 (sun on the horizon) to 1 (morning). `horizon`, `sunX` and

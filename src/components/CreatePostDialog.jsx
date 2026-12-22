@@ -2,17 +2,12 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Camera, Image, Loader2, Plus, Video, X } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/api/supabaseClient";
-import { useAuth } from "@/lib/AuthContext";
-import { fileEnding, isNative, isVideo, MAX_VIDEO_SECONDS, mediaMessage, prepareMedia, recordVideo, takePhoto } from "@/lib/media";
+import { isNative, isVideo, MAX_VIDEO_SECONDS, mediaMessage, prepareMedia, recordVideo, takePhoto } from "@/lib/media";
 import { newId } from "@/lib/offline";
-import { createTusUpload, getPublicUrl } from "@/lib/tusUpload";
-import { useUpload } from "@/lib/uploadContext";
+import { usePost } from "@/lib/usePost";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-
-const ALREADY_SAVED = "23505"; // an earlier try got through, but its answer was lost
 
 const SOURCES = [
   { label: "Photo", icon: Camera, accept: "image/*", open: takePhoto },
@@ -52,8 +47,7 @@ export default function CreatePostDialog() {
   const [media, setMedia] = useState(null); // { file, video, preview }
   const [busy, setBusy] = useState(null); // "reading" | "posting"
   const queryClient = useQueryClient();
-  const { user } = useAuth();
-  const { status, startUpload, onUploadProgress, onSuccess, onError } = useUpload();
+  const { savePost, postMedia } = usePost();
 
   useEffect(() => () => { if (media) URL.revokeObjectURL(media.preview); }, [media]);
 
@@ -75,23 +69,10 @@ export default function CreatePostDialog() {
     setMedia(null);
   };
 
-  const savePost = async (fields) => {
-    const { error } = await supabase.from("posts").insert({
-      content: content.trim(),
-      media_url: null,
-      media_type: null,
-      user_id: user.id,
-      author_name: user.full_name || "Tribe member",
-      author_image: user.profile_image || "",
-      ...fields,
-    });
-    if (error && error.code !== ALREADY_SAVED) throw error;
-  };
-
   const postText = async () => {
     setBusy("posting");
     try {
-      await savePost({ id: newId() });
+      await savePost({ id: newId(), content: content.trim() });
       queryClient.invalidateQueries({ queryKey: ["posts"] });
       toast.success("Posted");
       reset();
@@ -102,30 +83,9 @@ export default function CreatePostDialog() {
     }
   };
 
-  // Uploads in the background, then adds the post. A retry carries on from where it stopped.
-  const postMedia = () => {
-    const { file, video } = media;
-    const id = newId();
-    const path = `${user.id}/${id}.${fileEnding(file)}`;
-    let uploaded = false;
-    const finish = async () => {
-      uploaded = true;
-      try {
-        await savePost({ id, media_url: getPublicUrl(path), media_type: video ? "video" : "image" });
-        onSuccess();
-      } catch (error) {
-        onError(error);
-      }
-    };
-    const upload = createTusUpload(file, path, { onProgress: onUploadProgress, onSuccess: finish, onError });
-    startUpload(() => (uploaded ? finish() : upload.start()));
-    reset();
-  };
-
   const handlePost = () => {
     if (!media) return postText();
-    if (status === "uploading" || status === "error") return toast.info("Your last post is still uploading. Give it a moment.");
-    return postMedia();
+    if (postMedia(media.file, content)) reset();
   };
 
   return (
