@@ -6,7 +6,8 @@ import { Camera, ChevronLeft, ChevronRight, Loader2, Scale, Settings } from "luc
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 import { supabase } from "@/api/supabaseClient";
-import { useWorkouts } from "@/hooks/useTribeData";
+import { saveRow } from "@/lib/offline";
+import { useBodyMeasurements, useWorkouts } from "@/hooks/useTribeData";
 import { useAuth } from "@/lib/AuthContext";
 import { restorePurchases, isNative } from "@/lib/revenueCat";
 import { DEFAULT_PROTEIN_GOAL, localDate } from "@/lib/nutrition";
@@ -64,7 +65,7 @@ export default function Profile() {
   const { data: workouts = [] } = useWorkouts();
   const { data: posts = [] } = useQuery({ queryKey: ["my-posts"], queryFn: async () => { const { data } = await supabase.from('posts').select('*').eq('user_id', user.id).order('created_at', { ascending: false }); return data || []; }, enabled: !!user });
   const { data: myTribes = [] } = useQuery({ queryKey: ["my-tribes"], queryFn: async () => { const { data } = await supabase.from('tribe_members').select('tribe_id, tribes(name)').eq('user_id', user.id); return data || []; }, enabled: !!user });
-  const { data: bodyMeasurements = [] } = useQuery({ queryKey: ["body-measurements"], queryFn: async () => { const { data } = await supabase.from('body_measurements').select('*').eq('user_id', user.id).order('date', { ascending: false }).limit(60); return data || []; }, enabled: !!user && isPremium });
+  const { data: bodyMeasurements = [] } = useBodyMeasurements(isPremium);
   const { data: blockedUsers = [], refetch: refetchBlocked } = useQuery({
     queryKey: ["blocked-users"],
     queryFn: async () => {
@@ -97,28 +98,16 @@ export default function Profile() {
         else photo_url = supabase.storage.from("body-photos").getPublicUrl(path).data.publicUrl;
       }
       // Leave photo_url out when there's no new photo, so a second weigh-in keeps the first one's photo
-      const { error } = await supabase.from('body_measurements').upsert({ user_id: user.id, date: today, weight_kg: kg, ...(photo_url && { photo_url }) }, { onConflict: 'user_id,date' });
-      if (error) throw error;
-      if (photoFailed) toast.error("Your weight is saved, but the photo didn't upload. Try it again.");
+      await saveRow({ table: "body_measurements", userId: user.id, type: "upsert", row: { date: today, weight_kg: kg, ...(photo_url && { photo_url }) } });
+      return { photoFailed };
     },
-    onMutate: async ({ kg }) => {
-      await queryClient.cancelQueries({ queryKey: ["body-measurements"] });
-      const prev = queryClient.getQueryData(["body-measurements"]);
-      const today = localDate();
-      queryClient.setQueryData(["body-measurements"], (old = []) => {
-        const filtered = old.filter(m => m.date !== today);
-        return [{ ...old.find(m => m.date === today), user_id: user.id, date: today, weight_kg: kg }, ...filtered];
-      });
+    onSuccess: ({ photoFailed }) => {
       setWeightInput("");
       setWeightPhoto(null);
-      toast.success("Weight logged");
-      return { prev };
+      if (photoFailed) toast.error("Your weight is saved, but the photo didn't upload. Try it again when you're online.");
+      else toast.success("Weight logged");
     },
-    onError: (_err, _kg, ctx) => {
-      if (ctx?.prev) queryClient.setQueryData(["body-measurements"], ctx.prev);
-      toast.error("Couldn't log that. Try again.");
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["body-measurements"] }),
+    onError: () => toast.error("Couldn't log that. Try again."),
   });
 
   const ADMINS = ["gahipov@gmail.com"];

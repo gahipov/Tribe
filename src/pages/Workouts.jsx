@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronRight, Play, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/api/supabaseClient";
+import { saveRow } from "@/lib/offline";
 import { useAuth } from "@/lib/AuthContext";
 import { useMyPlans, useWorkouts } from "@/hooks/useTribeData";
 import { useWorkoutSession } from "@/lib/workoutSession";
@@ -109,12 +110,8 @@ export default function Workouts() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: async ({ table, id }) => {
-      const { error } = await supabase.from(table).delete().eq("id", id);
-      if (error) throw error;
-    },
+    mutationFn: ({ table, id }) => saveRow({ table, userId: user.id, type: "delete", id }),
     onSuccess: (_, { table, id }) => {
-      queryClient.invalidateQueries({ queryKey: [table] });
       if (activePlan?.id === id) stopPlan();
       toast.success(table === "workouts" ? "Workout deleted" : "Plan deleted");
     },
@@ -144,12 +141,8 @@ export default function Workouts() {
   });
 
   const copyMutation = useMutation({
-    mutationFn: async (plan) => {
-      const { error } = await supabase.from("workout_plans").insert({ user_id: user.id, name: plan.name, description: plan.description, days: plan.days, is_public: false });
-      if (error) throw error;
-    },
+    mutationFn: (plan) => saveRow({ table: "workout_plans", userId: user.id, type: "insert", row: { name: plan.name, description: plan.description, days: plan.days, is_public: false } }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["workout_plans"] });
       toast.success("Saved to your plans");
       setSheet(null);
     },

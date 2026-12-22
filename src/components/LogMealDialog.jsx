@@ -6,9 +6,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Bookmark, Loader2, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { supabase } from "@/api/supabaseClient";
+import { saveRow } from "@/lib/offline";
+import { useSavedMeals } from "@/hooks/useTribeData";
 import { useAuth } from "@/lib/AuthContext";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { QUICK_FOODS, isRealFood, localDate, notesText, withRealFood } from "@/lib/nutrition";
 
@@ -27,7 +28,6 @@ export default function LogMealDialog({ open, onOpenChange, editMeal, startWith,
   const [form, setForm] = useState(blankMeal);
   const [more, setMore] = useState(false);
   const [saved, setSaved] = useState(false);
-  const queryClient = useQueryClient();
   const { user } = useAuth();
   const set = (updates) => setForm(f => ({ ...f, ...updates }));
 
@@ -45,30 +45,25 @@ export default function LogMealDialog({ open, onOpenChange, editMeal, startWith,
     setMore(!!editMeal);
   }, [editMeal, startWith, open]);
 
-  const { data: savedMeals = [] } = useQuery({
-    queryKey: ["saved_meals"],
-    queryFn: async () => {
-      const { data } = await supabase.from("saved_meals").select("*").eq("user_id", user.id).order("created_at", { ascending: false });
-      return data || [];
-    },
-    enabled: !!user && open,
-  });
+  const { data: savedMeals = [] } = useSavedMeals();
 
-  const deleteSaved = async (id) => {
-    const { error } = await supabase.from("saved_meals").delete().eq("id", id);
-    if (error) toast.error("Couldn't remove that meal");
-    queryClient.invalidateQueries({ queryKey: ["saved_meals"] });
-  };
+  const deleteSaved = (id) => saveRow({ table: "saved_meals", userId: user.id, type: "delete", id })
+    .catch(() => toast.error("Couldn't remove that meal"));
 
   const saveForLater = async () => {
     setSaved(true);
-    const { error } = await supabase.from("saved_meals").insert({
-      user_id: user.id, name: form.name.trim(), protein_g: Math.round(parseFloat(form.protein) || 0),
-      calories: 0, carbs_g: 0, fat_g: 0, serving_size: "1 serving",
-    });
-    if (error) { setSaved(false); toast.error("Couldn't save that meal. Try again."); return; }
-    queryClient.invalidateQueries({ queryKey: ["saved_meals"] });
-    toast.success("Saved. Find it here next time.");
+    try {
+      await saveRow({
+        table: "saved_meals",
+        userId: user.id,
+        type: "insert",
+        row: { name: form.name.trim(), protein_g: Math.round(parseFloat(form.protein) || 0), calories: 0, carbs_g: 0, fat_g: 0, serving_size: "1 serving" },
+      });
+      toast.success("Saved. Find it here next time.");
+    } catch {
+      setSaved(false);
+      toast.error("Couldn't save that meal. Try again.");
+    }
   };
 
   // Tapping several foods builds up one meal
@@ -87,13 +82,15 @@ export default function LogMealDialog({ open, onOpenChange, editMeal, startWith,
         protein_g: Math.round(parseFloat(form.protein) || 0),
         notes: withRealFood(form.notes, form.real),
       };
-      const { error } = editMeal
-        ? await supabase.from("meals").update(meal).eq("id", editMeal.id)
-        : await supabase.from("meals").insert({ ...meal, calories: 0, carbs_g: 0, fat_g: 0, user_id: user.id });
-      if (error) throw error;
+      await saveRow({
+        table: "meals",
+        userId: user.id,
+        ...(editMeal
+          ? { type: "update", id: editMeal.id, row: meal }
+          : { type: "insert", row: { ...meal, calories: 0, carbs_g: 0, fat_g: 0 } }),
+      });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["meals"] });
       toast.success(editMeal ? "Meal updated" : "Meal logged");
       onOpenChange(false);
     },

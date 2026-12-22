@@ -1,44 +1,56 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { supabase } from '@/api/supabaseClient';
 import { getIsPremium, initRevenueCat } from '@/lib/revenueCat';
+import { clearCopies, sync } from '@/lib/offline';
+import { queryClientInstance } from '@/lib/query-client';
+
+// The signed-in account as last seen, so the app opens at once and without internet
+const ACCOUNT_KEY = 'tribe_account';
+const loadAccount = () => {
+  try { return JSON.parse(localStorage.getItem(ACCOUNT_KEY)); } catch { return null; }
+};
 
 const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [profile, setProfile] = useState(null);
-  const [profileStatus, setProfileStatus] = useState('loading'); // loading, ready or error
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isLoadingAuth, setIsLoadingAuth] = useState(true);
+  const [remembered] = useState(loadAccount);
+  const [user, setUser] = useState(remembered?.user || null);
+  const [profile, setProfile] = useState(remembered?.profile || null);
+  const [profileStatus, setProfileStatus] = useState(remembered ? 'ready' : 'loading'); // loading, ready or error
+  const [isAuthenticated, setIsAuthenticated] = useState(!!remembered);
+  const [isLoadingAuth, setIsLoadingAuth] = useState(!remembered);
   const [isLoadingPublicSettings, setIsLoadingPublicSettings] = useState(false);
   const [authError, setAuthError] = useState(null);
-  const [authChecked, setAuthChecked] = useState(false);
+  const [authChecked, setAuthChecked] = useState(!!remembered);
   const [appPublicSettings] = useState({});
-  const [isPremium, setIsPremium] = useState(false);
+  const [isPremium, setIsPremium] = useState(!!remembered?.isPremium);
 
   useEffect(() => {
     // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    supabase.auth.getSession().then(({ data: { session }, error }) => {
       if (session?.user) {
         setUser(session.user);
         setIsAuthenticated(true);
         fetchProfile(session.user.id);
+        sync();
+      } else if (!isAuthRetryableFetchError(error)) {
+        forgetAccount(); // signed out, not just offline
       }
       setIsLoadingAuth(false);
       setAuthChecked(true);
     });
 
     // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (session?.user) {
         setUser(session.user);
         setIsAuthenticated(true);
         fetchProfile(session.user.id);
+      } else if (event === 'INITIAL_SESSION') {
+        return; // also sent when the sign-in can't be renewed offline; getSession above tells which
       } else {
-        setUser(null);
-        setProfile(null);
-        setProfileStatus('loading');
-        setIsAuthenticated(false);
+        forgetAccount();
       }
       setIsLoadingAuth(false);
       setAuthChecked(true);
@@ -46,6 +58,25 @@ export const AuthProvider = ({ children }) => {
 
     return () => subscription.unsubscribe();
   }, []);
+
+  // Keep the copy on the phone up to date
+  useEffect(() => {
+    if (!user?.id || profileStatus !== 'ready' || !profile) return;
+    try {
+      localStorage.setItem(ACCOUNT_KEY, JSON.stringify({ user: { id: user.id, email: user.email }, profile, isPremium }));
+    } catch { /* storage full: the app then needs internet to open */ }
+  }, [user, profile, profileStatus, isPremium]);
+
+  const forgetAccount = () => {
+    localStorage.removeItem(ACCOUNT_KEY);
+    clearCopies();
+    queryClientInstance.clear();
+    setUser(null);
+    setProfile(null);
+    setProfileStatus('loading');
+    setIsAuthenticated(false);
+    setIsPremium(false);
+  };
 
   const fetchProfile = async (userId) => {
     const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).single();
@@ -56,7 +87,8 @@ export const AuthProvider = ({ children }) => {
     else setProfileStatus((status) => (status === 'ready' ? status : 'error'));
     await initRevenueCat(userId);
     const rcPremium = await getIsPremium();
-    setIsPremium(rcPremium || !!data?.is_premium);
+    // Offline, neither source can say that Pro has ended
+    if (data || rcPremium) setIsPremium(rcPremium || !!data?.is_premium);
   };
 
   const refreshProfile = async () => {
@@ -89,9 +121,7 @@ export const AuthProvider = ({ children }) => {
 
   const logout = async () => {
     await supabase.auth.signOut();
-    setUser(null);
-    setProfile(null);
-    setIsAuthenticated(false);
+    forgetAccount();
   };
 
   const deleteAccount = async () => {
@@ -102,9 +132,7 @@ export const AuthProvider = ({ children }) => {
     });
     if (error) throw error;
     await supabase.auth.signOut();
-    setUser(null);
-    setProfile(null);
-    setIsAuthenticated(false);
+    forgetAccount();
   };
 
   const navigateToLogin = () => { window.location.href = '/login'; };

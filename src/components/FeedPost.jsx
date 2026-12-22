@@ -31,22 +31,32 @@ export default function FeedPost({ post, onOpenComments, onOpenShare, onBlock })
   const [confirming, setConfirming] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [showHeart, setShowHeart] = useState(false);
+  const [near, setNear] = useState(false);
   const videoRef = useRef(null);
   const lastTapRef = useRef(0);
   const heartTimerRef = useRef(null);
   const singleTapTimer = useRef(null);
 
-  // Videos play while most of them is on screen
+  // Videos only load when they are about to be seen, and let go once they are far away
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
+    const observer = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting), { rootMargin: "800px 0px" });
+    observer.observe(video);
+    return () => observer.disconnect();
+  }, [post.media_url]);
+
+  // They play while most of them is on screen
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !near) return;
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) video.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
       else { video.pause(); setPlaying(false); }
     }, { threshold: 0.6 });
     observer.observe(video);
-    return () => observer.disconnect();
-  }, [post.media_url]);
+    return () => { observer.disconnect(); setPlaying(false); };
+  }, [near]);
 
   useEffect(() => () => {
     clearTimeout(heartTimerRef.current);
@@ -135,7 +145,7 @@ export default function FeedPost({ post, onOpenComments, onOpenShare, onBlock })
       {isPlan ? <WorkoutPlanCard plan={post.plan_data} /> : post.media_url ? (
         <div className="relative aspect-[4/5] bg-char" onClick={handleTap}>
           {post.media_type === "video"
-            ? <video ref={videoRef} src={post.media_url} className="h-full w-full object-cover" loop playsInline preload="metadata" />
+            ? <video ref={videoRef} src={near ? post.media_url : undefined} className="h-full w-full object-cover" loop playsInline preload="metadata" />
             : <img src={post.media_url} alt="" loading="lazy" className="h-full w-full object-cover" />}
           {post.media_type === "video" && !playing && (
             <span className="pointer-events-none absolute inset-0 flex items-center justify-center">

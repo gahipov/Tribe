@@ -1,12 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/api/supabaseClient";
 import { useAuth } from "@/lib/AuthContext";
+import { loadCopy, saveCopy, setOffline, useWithPending } from "@/lib/offline";
 
 // One query per table, shared by every screen, so the cached rows always have the same shape.
-function useOwnRows(key, table, order, limit) {
+// Starts from the copy on the phone and adds changes that haven't reached the database yet.
+function useOwnRows(table, order, limit, enabled = true) {
   const { user } = useAuth();
-  return useQuery({
-    queryKey: [key],
+  const query = useQuery({
+    queryKey: [table],
     queryFn: async () => {
       const { data, error } = await supabase
         .from(table)
@@ -15,12 +17,19 @@ function useOwnRows(key, table, order, limit) {
         .order(order, { ascending: false })
         .limit(limit);
       if (error) throw error;
+      setOffline(false);
+      saveCopy(user.id, table, data || []);
       return data || [];
     },
-    enabled: !!user,
+    initialData: () => (user ? loadCopy(user.id, table) : undefined),
+    initialDataUpdatedAt: 0,
+    enabled: !!user && enabled,
   });
+  return { ...query, data: useWithPending(query.data, user?.id, table, order) };
 }
 
-export const useWorkouts = () => useOwnRows("workouts", "workouts", "date", 400);
-export const useMeals = () => useOwnRows("meals", "meals", "date", 200);
-export const useMyPlans = () => useOwnRows("workout_plans", "workout_plans", "created_at", 50);
+export const useWorkouts = () => useOwnRows("workouts", "date", 400);
+export const useMeals = () => useOwnRows("meals", "date", 200);
+export const useMyPlans = () => useOwnRows("workout_plans", "created_at", 50);
+export const useSavedMeals = () => useOwnRows("saved_meals", "created_at", 100);
+export const useBodyMeasurements = (enabled) => useOwnRows("body_measurements", "date", 60, enabled);

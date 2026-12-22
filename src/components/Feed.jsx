@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { MessageCircle } from "lucide-react";
+import { CloudOff, MessageCircle } from "lucide-react";
 import { supabase } from "@/api/supabaseClient";
+import { useOffline } from "@/lib/offline";
 import { useAuth } from "@/lib/AuthContext";
 import { EmptyState, Loading } from "@/components/Screen";
 import FeedPost from "@/components/FeedPost";
@@ -10,6 +11,7 @@ import ShareSheet from "@/components/ShareSheet";
 
 export default function Feed() {
   const { user } = useAuth();
+  const { offline } = useOffline();
   const [commentPost, setCommentPost] = useState(null);
   const [sharePost, setSharePost] = useState(null);
 
@@ -23,7 +25,7 @@ export default function Feed() {
     enabled: !!user,
   });
 
-  const { data: rawPosts = [], isLoading } = useQuery({
+  const { data: rawPosts = [], isLoading, isError } = useQuery({
     queryKey: ["posts"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -41,6 +43,7 @@ export default function Feed() {
     return rawPosts.filter((p) => !hidden.has(p.user_id));
   }, [rawPosts, blocked]);
 
+  if (!posts.length && (offline || isError)) return <EmptyState icon={CloudOff} title="No connection" text="The feed loads when you're back online." />;
   if (isLoading) return <Loading />;
   if (!posts.length) return <EmptyState icon={MessageCircle} title="Be the first to post" text="A workout, a surf, a good steak. Show the tribe." />;
 

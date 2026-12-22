@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { subDays } from "date-fns";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/api/supabaseClient";
+import { saveRow } from "@/lib/offline";
 import { useAuth } from "@/lib/AuthContext";
 import { localDate } from "@/lib/nutrition";
 import { buildWorkoutNotes, formatMinutes, isMovement, thisWeeksMovement, workoutTitle } from "@/lib/workouts";
@@ -19,25 +19,24 @@ const DAYS = [{ id: "today", label: "Today" }, { id: "yesterday", label: "Yester
 
 function LogMovement({ activity, onClose }) {
   const { user } = useAuth();
-  const queryClient = useQueryClient();
   const [minutes, setMinutes] = useState(45);
   const [when, setWhen] = useState("today");
   const change = (by) => { tap(); setMinutes((m) => Math.min(600, Math.max(5, m + by))); };
 
   const save = useMutation({
-    mutationFn: async () => {
-      const { error } = await supabase.from("workouts").insert({
-        user_id: user.id,
+    mutationFn: () => saveRow({
+      table: "workouts",
+      userId: user.id,
+      type: "insert",
+      row: {
         date: localDate(when === "today" ? new Date() : subDays(new Date(), 1)),
         workout_type: "cardio",
         duration_minutes: minutes,
         notes: buildWorkoutNotes(activity, []),
         exercises: [],
-      });
-      if (error) throw error;
-    },
+      },
+    }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["workouts"] });
       celebrate();
       toast.success(`${activity} logged`);
       onClose();

@@ -6,5 +6,7 @@ export const queryClientInstance = new QueryClient({
       refetchOnWindowFocus: false,
       retry: 1,
     },
+    // Try straight away, even offline: our own saves queue on the phone, and the rest say they failed
+    mutations: { networkMode: 'always' },
   },
 });

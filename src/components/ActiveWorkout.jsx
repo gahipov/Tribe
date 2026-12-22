@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Check, ChevronLeft, ChevronRight, Flame, Minus, PlayCircle, Plus, X } from "lucide-react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { supabase } from "@/api/supabaseClient";
+import { saveRow } from "@/lib/offline";
 import { useAuth } from "@/lib/AuthContext";
 import { useWorkouts } from "@/hooks/useTribeData";
 import { useLightStatusBar } from "@/hooks/useStatusBar";
@@ -162,7 +162,6 @@ function Summary({ day, elapsed, saved, bests, onClose }) {
 }
 
 export default function ActiveWorkout({ plan, day, draft, onSaved, onClose }) {
-  const queryClient = useQueryClient();
   const { user } = useAuth();
   const { data: history = [] } = useWorkouts();
   const [exIdx, setExIdx] = useState(draft?.exIdx ?? 0);
@@ -190,18 +189,15 @@ export default function ActiveWorkout({ plan, day, draft, onSaved, onClose }) {
   }, [user?.id, summary, plan, day, startTime, exIdx, logs, progressionPrompted]);
 
   const saveMutation = useMutation({
-    mutationFn: async (data) => {
-      const { error } = await supabase.from("workouts").insert({ ...data, user_id: user.id });
-      if (error) throw error;
-    },
-    onSuccess: (_, data) => {
-      const before = personalBests(history);
+    mutationFn: (row) => saveRow({ table: "workouts", userId: user.id, type: "insert", row }),
+    // Taken first, because a saved workout joins the history straight away
+    onMutate: () => personalBests(history),
+    onSuccess: (_, data, before) => {
       const bests = Object.entries(personalBests([data])).filter(([key, b]) => before[key] && b.kg > before[key].kg).map(([, b]) => b);
       clearWorkoutDraft(user.id);
       onSaved?.();
       celebrate();
       setSummary({ saved: data.exercises, bests });
-      queryClient.invalidateQueries({ queryKey: ["workouts"] });
     },
     onError: () => toast.error("Couldn't save. Your sets are kept on this phone, so try again."),
   });

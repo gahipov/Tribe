@@ -3,6 +3,7 @@ import { Sun, Dumbbell, Beef, BookOpen, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { COURSES } from "@/lib/courses";
 import { Highlight } from "@/components/Motion";
+import OfflineBanner from "@/components/OfflineBanner";
 import UploadBanner from "@/components/UploadBanner";
 import { WorkoutSessionProvider } from "@/lib/workoutSession";
 
@@ -25,6 +26,7 @@ export default function Layout() {
         <main key={pathname} className="flex-1 overflow-y-auto overscroll-contain" style={today ? undefined : { paddingTop: "env(safe-area-inset-top)" }}>
           <Outlet />
         </main>
+        <OfflineBanner />
         <UploadBanner />
         <nav aria-label="Main" className="z-50 flex-shrink-0 border-t border-char/[0.07] bg-card/90 backdrop-blur-xl" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
           <div className="mx-auto flex max-w-lg px-2 pb-1.5 pt-2">

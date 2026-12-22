@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/api/supabaseClient";
+import { saveRow } from "@/lib/offline";
 import { useAuth } from "@/lib/AuthContext";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -105,20 +106,10 @@ export default function PlanEditor({ open, onClose, editPlan = null }) {
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!user?.id) throw new Error("Not authenticated");
-      const payload = { user_id: user.id, name, description, days, is_public: false };
-      if (editPlan) {
-        const { error } = await supabase
-          .from("workout_plans")
-          .update(payload)
-          .eq("id", editPlan.id);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase.from("workout_plans").insert(payload);
-        if (error) throw error;
-      }
+      const row = { name, description, days, is_public: false };
+      await saveRow({ table: "workout_plans", userId: user.id, row, ...(editPlan ? { type: "update", id: editPlan.id } : { type: "insert" }) });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["workout_plans"] });
       toast.success(editPlan ? "Plan updated" : "Plan saved");
       onClose();
     },

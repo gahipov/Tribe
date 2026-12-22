@@ -7,9 +7,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { IconButton } from "@/components/Screen";
 import { Label } from "@/components/ui/label";
 import { Plus, X, Loader2 } from "lucide-react";
-import { supabase } from "@/api/supabaseClient";
+import { saveRow } from "@/lib/offline";
 import { useAuth } from "@/lib/AuthContext";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { workoutNote, withWorkoutNote } from "@/lib/workouts";
 import { localDate } from "@/lib/nutrition";
@@ -22,7 +22,6 @@ export default function WorkoutFormDialog({ open, onOpenChange, editWorkout }) {
   const [duration, setDuration] = useState("");
   const [notes, setNotes] = useState("");
   const [exercises, setExercises] = useState([{ name: "", sets: "", reps: "", weight_kg: "" }]);
-  const queryClient = useQueryClient();
   const { user } = useAuth();
 
   useEffect(() => {
@@ -36,16 +35,8 @@ export default function WorkoutFormDialog({ open, onOpenChange, editWorkout }) {
   }, [editWorkout, open]);
 
   const mutation = useMutation({
-    mutationFn: async (data) => {
-      if (editWorkout) {
-        const { error } = await supabase.from('workouts').update(data).eq('id', editWorkout.id);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase.from('workouts').insert({ ...data, user_id: user.id });
-        if (error) throw error;
-      }
-    },
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["workouts"] }); toast.success(editWorkout ? "Workout updated" : "Workout logged"); onOpenChange(false); },
+    mutationFn: (row) => saveRow({ table: "workouts", userId: user.id, row, ...(editWorkout ? { type: "update", id: editWorkout.id } : { type: "insert" }) }),
+    onSuccess: () => { toast.success(editWorkout ? "Workout updated" : "Workout logged"); onOpenChange(false); },
     onError: () => toast.error("Couldn't save your workout. Try again."),
   });
 

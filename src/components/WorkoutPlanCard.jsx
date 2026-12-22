@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { Check, Loader2 } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { supabase } from "@/api/supabaseClient";
+import { saveRow } from "@/lib/offline";
 import { useAuth } from "@/lib/AuthContext";
 import { Button } from "@/components/ui/button";
 import { planSize } from "@/components/PlanSheet";
@@ -10,7 +9,6 @@ import { planSize } from "@/components/PlanSheet";
 // A shared workout plan, shown inside a feed post
 export default function WorkoutPlanCard({ plan }) {
   const { user } = useAuth();
-  const queryClient = useQueryClient();
   const [copied, setCopied] = useState(false);
   const [copying, setCopying] = useState(false);
   const days = plan.days || [];
@@ -22,18 +20,14 @@ export default function WorkoutPlanCard({ plan }) {
       return;
     }
     setCopying(true);
-    const { error } = await supabase.from("workout_plans").insert({
-      user_id: user.id,
-      name: plan.name,
-      description: plan.description,
-      days: plan.days,
-      is_public: false,
-    });
+    try {
+      await saveRow({ table: "workout_plans", userId: user.id, type: "insert", row: { name: plan.name, description: plan.description, days: plan.days, is_public: false } });
+      toast.success("Saved to your plans");
+      setCopied(true);
+    } catch {
+      toast.error("Couldn't save that plan. Try again.");
+    }
     setCopying(false);
-    if (error) { toast.error("Couldn't save that plan. Try again."); return; }
-    queryClient.invalidateQueries({ queryKey: ["workout_plans"] });
-    toast.success("Saved to your plans");
-    setCopied(true);
   };
 
   return (

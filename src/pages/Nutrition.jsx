@@ -1,9 +1,9 @@
 import { motion } from "framer-motion";
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Beef, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/api/supabaseClient";
+import { saveRow } from "@/lib/offline";
 import { useAuth } from "@/lib/AuthContext";
 import { useMeals } from "@/hooks/useTribeData";
 import { DEFAULT_PROTEIN_GOAL, QUICK_FOODS, isRealFood, localDate, sumProtein } from "@/lib/nutrition";
@@ -46,16 +46,12 @@ export default function Nutrition() {
   const [tab, setTab] = useState("today");
   const [sheet, setSheet] = useState({ open: false }); // { open, meal, food }
   const [deleteTarget, setDeleteTarget] = useState(null);
-  const queryClient = useQueryClient();
   const { user } = useAuth();
   const { data: meals = [], isLoading } = useMeals();
 
   const deleteMutation = useMutation({
-    mutationFn: async (id) => {
-      const { error } = await supabase.from("meals").delete().eq("id", id);
-      if (error) throw error;
-    },
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["meals"] }); toast.success("Meal deleted"); },
+    mutationFn: (id) => saveRow({ table: "meals", userId: user.id, type: "delete", id }),
+    onSuccess: () => toast.success("Meal deleted"),
     onError: () => toast.error("Couldn't delete that meal. Try again."),
     onSettled: () => setDeleteTarget(null),
   });

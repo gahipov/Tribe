@@ -78,8 +78,9 @@ export function IconButton({ label, className, ...props }) {
 
 export function Avatar({ src, name, className }) {
   return (
-    <span className={cn("flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-sea font-bold text-bone", className)}>
-      {src ? <img src={src} alt="" className="h-full w-full object-cover" /> : (name || "?")[0].toUpperCase()}
+    <span className={cn("relative flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-sea font-bold text-bone", className)}>
+      {(name || "?")[0].toUpperCase()}
+      {src && <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" onError={(e) => { e.currentTarget.hidden = true; }} />}
     </span>
   );
 }
