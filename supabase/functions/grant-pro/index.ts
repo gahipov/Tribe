@@ -33,16 +33,21 @@ serve(async (req) => {
     return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: corsHeaders });
   }
 
-  const { targetEmail } = await req.json();
+  const body = await req.json().catch(() => ({}));
+  const targetEmail = String(body.targetEmail ?? "").trim().toLowerCase(); // accounts are stored in lower case
   if (!targetEmail) {
     return new Response(JSON.stringify({ error: "targetEmail required" }), { status: 400, headers: corsHeaders });
   }
 
   // Use service role key to update — bypasses RLS safely server-side
   const admin = createClient(supabaseUrl, serviceRoleKey);
-  const { error } = await admin.from("profiles").update({ is_premium: true }).eq("email", targetEmail);
+  const { data, error } = await admin.from("profiles").update({ is_premium: true }).eq("email", targetEmail).select("id");
   if (error) {
     return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: corsHeaders });
+  }
+
+  if (!data.length) {
+    return new Response(JSON.stringify({ error: `No account uses ${targetEmail}` }), { status: 404, headers: corsHeaders });
   }
 
   return new Response(JSON.stringify({ success: true }), { headers: corsHeaders });
