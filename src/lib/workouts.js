@@ -1,0 +1,71 @@
+import { addWeeks, format, startOfWeek } from "date-fns";
+
+// The workouts table has no name column, so the app keeps its own details at the
+// start of the notes: "DAY:Back & Biceps" and "PO_COMPLETE:Lat Pulldown,...".
+const DAY = "DAY:";
+const COMPLETE = "PO_COMPLETE:";
+const isTag = (line) => line.startsWith(DAY) || line.startsWith(COMPLETE);
+const lines = (w) => (w?.notes || "").split("\n");
+
+export const workoutNote = (w) => lines(w).filter((l) => !isTag(l)).join("\n").trim();
+export const withWorkoutNote = (w, note) => [...lines(w).filter(isTag), note.trim()].filter(Boolean).join("\n");
+
+export function buildWorkoutNotes(dayName, completed) {
+  const tags = [];
+  if (dayName) tags.push(DAY + dayName);
+  if (completed.length) tags.push(completed.map((name) => COMPLETE + name).join(","));
+  return tags.join("\n");
+}
+
+const TYPE_NAMES = { hiit: "HIIT", crossfit: "CrossFit" };
+
+export function workoutTitle(w) {
+  const day = lines(w).find((l) => l.startsWith(DAY));
+  if (day) return day.slice(DAY.length);
+  const type = w.workout_type || "other";
+  return TYPE_NAMES[type] || (type === "other" ? "Workout" : type[0].toUpperCase() + type.slice(1));
+}
+
+export const countSets = (exercises = []) => exercises.reduce((n, e) => n + (Number(e.sets) || 0), 0);
+
+// weight_lbs holds kilograms, despite its name
+export const volumeKg = (exercises = []) => exercises.reduce((sum, e) => sum + (e.set_logs?.length
+  ? e.set_logs.reduce((s, l) => s + (Number(l.reps) || 0) * (Number(l.weight_kg) || 0), 0)
+  : (Number(e.sets) || 0) * (Number(e.reps) || 0) * (Number(e.weight_lbs) || 0)), 0);
+
+const weekKey = (d) => format(startOfWeek(d, { weekStartsOn: 0 }), "yyyy-MM-dd");
+const asDate = (day) => new Date(`${day}T12:00:00`);
+
+export const WEEKLY_MINIMUM = 3;
+
+export function workoutsThisWeek(workouts, now = new Date()) {
+  return new Set(workouts.filter((w) => weekKey(asDate(w.date)) === weekKey(now)).map((w) => w.date)).size;
+}
+
+// Weeks in a row with at least three training days. This week counts once it gets there,
+// and does not break the streak before then.
+export function weekStreak(workouts, now = new Date()) {
+  const days = {};
+  for (const date of new Set(workouts.map((w) => w.date))) {
+    const key = weekKey(asDate(date));
+    days[key] = (days[key] || 0) + 1;
+  }
+  let streak = days[weekKey(now)] >= WEEKLY_MINIMUM ? 1 : 0;
+  for (let i = 1; days[weekKey(addWeeks(now, -i))] >= WEEKLY_MINIMUM; i++) streak++;
+  return streak;
+}
+
+const bestWeight = (e) => Math.max(0, Number(e.weight_lbs) || 0, ...(e.set_logs || []).map((l) => Number(l.weight_kg) || 0));
+
+// Heaviest weight per exercise, keyed by lower-case name
+export function personalBests(workouts) {
+  const bests = {};
+  for (const w of workouts) {
+    for (const e of w.exercises || []) {
+      const kg = bestWeight(e);
+      const key = e.name?.trim().toLowerCase();
+      if (key && kg > (bests[key]?.kg || 0)) bests[key] = { name: e.name.trim(), kg, date: w.date };
+    }
+  }
+  return bests;
+}

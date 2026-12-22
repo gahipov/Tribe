@@ -1,23 +1,43 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { Camera, ChevronRight, Loader2, Scale, Settings } from "lucide-react";
+import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { toast } from "sonner";
 import { supabase } from "@/api/supabaseClient";
+import { useWorkouts } from "@/hooks/useTribeData";
 import { useAuth } from "@/lib/AuthContext";
 import { restorePurchases, isNative } from "@/lib/revenueCat";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Settings, LogOut, Dumbbell, UtensilsCrossed, Users, Loader2, MapPin, Camera, Shield, Scale, Target, Sparkles, Trash2 } from "lucide-react";
-import { PageTitle } from "@/components/TribeLogo";
-import { toast } from "sonner";
+import { DEFAULT_PROTEIN_GOAL, localDate } from "@/lib/nutrition";
+import { WEEKLY_MINIMUM, weekStreak, workoutsThisWeek } from "@/lib/workouts";
+import { cn } from "@/lib/utils";
 import { ProBadge, useUpgradeModal } from "@/components/PremiumGate";
-import { DEFAULT_PROTEIN_GOAL } from "@/lib/nutrition";
-import { LineChart, Line, XAxis, YAxis, ResponsiveContainer, Tooltip, Dot } from "recharts";
-import { X as XIcon } from "lucide-react";
+import { Avatar, Card, Confirm, IconButton, Loading, Screen, ScreenHeader, Section } from "@/components/Screen";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+
+const PRIVACY = "https://doc-hosting.flycricket.io/tribe-privacy-policy/7e096891-025c-41fc-8151-f9a99d5c962f/privacy";
+const TERMS = "https://doc-hosting.flycricket.io/tribe-terms-of-use/62be134f-66f3-4e9c-9ccf-3e5070a1cf81/terms";
+const SUPPORT = "https://tribesupportpage.carrd.co/";
+const row = "flex min-h-14 w-full items-center justify-between gap-3 px-4 text-left text-base font-semibold active:bg-secondary";
+
+const shortDate = (d, pattern = "d MMM") => format(new Date(`${d}T12:00:00`), pattern);
+
+function Row({ children, detail, className, ...props }) {
+  return <button className={cn(row, className)} {...props}>{children}<span className="flex items-center gap-1 text-[15px] font-medium text-muted-foreground">{detail}<ChevronRight className="h-5 w-5" /></span></button>;
+}
+
+function RowLink({ href, children }) {
+  return <a href={href} target="_blank" rel="noopener noreferrer" className={row}>{children}<ChevronRight className="h-5 w-5 text-muted-foreground" /></a>;
+}
 
 export default function Profile() {
-  const { user, logout, deleteAccount, updateProfile, isPremium, refreshPremium, refreshPremiumRC } = useAuth();
+  const { user, logout, deleteAccount, updateProfile, isPremium, refreshPremiumRC } = useAuth();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [adminEmail, setAdminEmail] = useState("");
   const [editOpen, setEditOpen] = useState(false);
   const [goalsOpen, setGoalsOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -28,9 +48,8 @@ export default function Profile() {
   const [goals, setGoals] = useState({ protein_goal: DEFAULT_PROTEIN_GOAL });
   const [weightInput, setWeightInput] = useState("");
   const [weightPhoto, setWeightPhoto] = useState(null); // { file, previewUrl }
-  const [selectedPoint, setSelectedPoint] = useState(null); // { date, weight_kg, photo_url }
   const queryClient = useQueryClient();
-  const { openUpgrade, UpgradeModal } = useUpgradeModal("Body weight trends");
+  const { openUpgrade, upgradeModal } = useUpgradeModal();
 
   useEffect(() => {
     if (user) {
@@ -39,11 +58,10 @@ export default function Profile() {
     }
   }, [user]);
 
-  const { data: workouts = [] } = useQuery({ queryKey: ["workouts"], queryFn: async () => { const { data } = await supabase.from('workouts').select('id').eq('user_id', user.id); return data || []; }, enabled: !!user });
-  const { data: meals = [] } = useQuery({ queryKey: ["meals"], queryFn: async () => { const { data } = await supabase.from('meals').select('id').eq('user_id', user.id); return data || []; }, enabled: !!user });
+  const { data: workouts = [] } = useWorkouts();
   const { data: posts = [] } = useQuery({ queryKey: ["my-posts"], queryFn: async () => { const { data } = await supabase.from('posts').select('*').eq('user_id', user.id).order('created_at', { ascending: false }); return data || []; }, enabled: !!user });
   const { data: myTribes = [] } = useQuery({ queryKey: ["my-tribes"], queryFn: async () => { const { data } = await supabase.from('tribe_members').select('tribe_id, tribes(name)').eq('user_id', user.id); return data || []; }, enabled: !!user });
-  const { data: bodyMeasurements = [] } = useQuery({ queryKey: ["body-measurements"], queryFn: async () => { const { data } = await supabase.from('body_measurements').select('*').eq('user_id', user.id).order('date', { ascending: false }).limit(14); return data || []; }, enabled: !!user && isPremium });
+  const { data: bodyMeasurements = [] } = useQuery({ queryKey: ["body-measurements"], queryFn: async () => { const { data } = await supabase.from('body_measurements').select('*').eq('user_id', user.id).order('date', { ascending: false }).limit(60); return data || []; }, enabled: !!user && isPremium });
   const { data: blockedUsers = [], refetch: refetchBlocked } = useQuery({
     queryKey: ["blocked-users"],
     queryFn: async () => {
@@ -60,12 +78,12 @@ export default function Profile() {
     await supabase.from('blocked_users').delete().eq('user_id', user.id).eq('blocked_user_id', blockedUserId);
     refetchBlocked();
     queryClient.invalidateQueries({ queryKey: ["blocked-ids"] });
-    toast.success("User unblocked.");
+    toast.success("Unblocked");
   };
 
   const logWeightMutation = useMutation({
     mutationFn: async ({ kg, photoFile }) => {
-      const today = new Date().toISOString().split("T")[0];
+      const today = localDate();
       let photo_url = null;
       if (photoFile) {
         try {
@@ -85,19 +103,19 @@ export default function Profile() {
     onMutate: async ({ kg }) => {
       await queryClient.cancelQueries({ queryKey: ["body-measurements"] });
       const prev = queryClient.getQueryData(["body-measurements"]);
-      const today = new Date().toISOString().split("T")[0];
+      const today = localDate();
       queryClient.setQueryData(["body-measurements"], (old = []) => {
         const filtered = old.filter(m => m.date !== today);
         return [{ user_id: user.id, date: today, weight_kg: kg }, ...filtered];
       });
       setWeightInput("");
       setWeightPhoto(null);
-      toast.success("Weight logged!");
+      toast.success("Weight logged");
       return { prev };
     },
     onError: (_err, _kg, ctx) => {
       if (ctx?.prev) queryClient.setQueryData(["body-measurements"], ctx.prev);
-      toast.error("Failed to log weight");
+      toast.error("Couldn't log that. Try again.");
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["body-measurements"] }),
   });
@@ -120,25 +138,27 @@ export default function Profile() {
     else toast.success(`Pro granted to ${email}`);
   };
 
-  const handleSave = async () => {
+  const save = async (updates, close) => {
     setSaving(true);
-    await updateProfile({ full_name: form.full_name, bio: form.bio, city: form.city, gym_name: form.gym_name, fitness_interests: form.fitness_interests.split(",").map(s => s.trim()).filter(Boolean) });
-    toast.success("Profile updated!"); setSaving(false); setEditOpen(false);
+    const { error } = (await updateProfile(updates)) || {};
+    setSaving(false);
+    if (error) { toast.error("Couldn't save that. Try again."); return; }
+    toast.success("Saved");
+    close();
   };
 
-  const handleSaveGoals = async () => {
-    setSaving(true);
-    await updateProfile(goals);
-    toast.success("Protein target updated!"); setSaving(false); setGoalsOpen(false);
-  };
+  const handleSave = () => save({
+    full_name: form.full_name, bio: form.bio, city: form.city, gym_name: form.gym_name,
+    fitness_interests: form.fitness_interests.split(",").map(s => s.trim()).filter(Boolean),
+  }, () => setEditOpen(false));
 
   const handleDeleteAccount = async () => {
     setDeleting(true);
     try {
       await deleteAccount();
       toast.success("Account deleted");
-    } catch (err) {
-      toast.error("Failed to delete account: " + (err?.message || "unknown error"));
+    } catch {
+      toast.error("Couldn't delete your account. Try again or contact support.");
       setDeleting(false);
     }
   };
@@ -152,7 +172,7 @@ export default function Profile() {
     const isNowPremium = await restorePurchases();
     // refreshPremiumRC uses RC result only — no DB fallback that could give false pro
     await refreshPremiumRC();
-    if (isNowPremium) toast.success("Purchases restored!");
+    if (isNowPremium) toast.success("Purchases restored");
     else toast.info("No active subscription found.");
     return isNowPremium;
   };
@@ -162,314 +182,223 @@ export default function Profile() {
     const ext = file.name.split('.').pop();
     const path = user.id + '/avatar.' + ext;
     const { error } = await supabase.storage.from('media').upload(path, file, { upsert: true });
-    if (error) { toast.error("Upload failed"); return; }
+    if (error) { toast.error("Couldn't upload that photo. Try again."); return; }
     const { data: { publicUrl } } = supabase.storage.from('media').getPublicUrl(path);
     await updateProfile({ profile_image: publicUrl });
-    toast.success("Profile photo updated!");
+    toast.success("Photo updated");
   };
 
-  if (!user) return <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-primary"/></div>;
+  if (!user) return <Loading />;
 
-  const stats = [{ label: "Workouts", value: workouts.length, icon: Dumbbell }, { label: "Meals", value: meals.length, icon: UtensilsCrossed }, { label: "Posts", value: posts.length, icon: Users }];
-  const weightData = [...bodyMeasurements].reverse().map(m => ({ date: m.date.slice(5), weight: m.weight_kg, photo_url: m.photo_url, full: m }));
-  const latestWeight = bodyMeasurements[0]?.weight_kg;
+  const name = user.full_name || "Tribe member";
+  const place = [user.city, user.gym_name].filter(Boolean).join(" · ");
+  const streak = weekStreak(workouts);
+  const thisWeek = workoutsThisWeek(workouts);
+  const measured = bodyMeasurements.filter(m => m.weight_kg > 0);
+  const weightData = [...measured].reverse().map(m => ({ date: shortDate(m.date), weight: Number(m.weight_kg) }));
+  const latest = measured[0]?.weight_kg;
+  const change = measured.length > 1 ? Math.round((latest - measured[measured.length - 1].weight_kg) * 10) / 10 : null;
+  const photos = bodyMeasurements.filter(m => m.photo_url);
+  const mediaPosts = posts.filter(p => p.media_url);
+  const go = (open) => () => { setSettingsOpen(false); open(true); };
 
   return (
-    <div className="max-w-lg mx-auto">
-      <div className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl px-4 py-4 flex items-center justify-between border-b border-border">
-        <PageTitle>Profile</PageTitle>
-        <div className="flex gap-2">
-          <Button variant="ghost" size="icon" onClick={() => setGoalsOpen(true)}><Target className="h-5 w-5"/></Button>
-          <Button variant="ghost" size="icon" onClick={() => setEditOpen(true)}><Settings className="h-5 w-5"/></Button>
-          <Button variant="ghost" size="icon" onClick={logout}><LogOut className="h-5 w-5"/></Button>
+    <Screen>
+      <ScreenHeader title="Me"><IconButton label="Settings" className="bg-secondary" onClick={() => setSettingsOpen(true)}><Settings /></IconButton></ScreenHeader>
+
+      <div className="flex items-center gap-4">
+        <label className="relative flex-shrink-0 cursor-pointer">
+          <Avatar src={user.profile_image} name={name} className="h-20 w-20 text-3xl" />
+          <span className="absolute -bottom-0.5 -right-0.5 flex h-8 w-8 items-center justify-center rounded-full border-[3px] border-background bg-char text-bone"><Camera className="h-3.5 w-3.5" /></span>
+          <input type="file" accept="image/*" aria-label="Change your photo" className="sr-only" onChange={handleImageUpload} />
+        </label>
+        <div className="min-w-0 flex-1">
+          <h2 className="flex items-center gap-2 text-xl font-bold leading-tight"><span className="truncate">{name}</span>{isPremium && <ProBadge />}</h2>
+          {place && <p className="truncate text-[15px] text-muted-foreground">{place}</p>}
+          <button onClick={() => setEditOpen(true)} className="-my-1 py-2 text-sm font-semibold text-primary">Edit profile</button>
         </div>
       </div>
-      <div className="p-6 flex flex-col items-center">
-        <div className="relative group">
-          <div className="h-24 w-24 rounded-full bg-secondary overflow-hidden border-2 border-primary/30">
-            {user.profile_image ? <img src={user.profile_image} alt="" className="w-full h-full object-cover"/> : <div className="w-full h-full flex items-center justify-center text-primary font-heading font-bold text-3xl">{(user.full_name||user.email||"?")[0]?.toUpperCase()}</div>}
+      {user.bio && <p className="mt-4 text-[15px]">{user.bio}</p>}
+      {user.fitness_interests?.length > 0 && (
+        <p className="mt-1 text-[15px] text-muted-foreground">Into {user.fitness_interests.join(", ")}</p>
+      )}
+
+      <div className="mt-6 rounded-[28px] bg-char p-5 text-bone">
+        <div className="flex items-end justify-between gap-4">
+          <div>
+            <p className="font-display text-[64px] leading-[0.95] tabular-nums text-sun">{streak}</p>
+            <p className="mt-2 text-lg font-bold">{streak === 1 ? "week" : "weeks"} in a row</p>
           </div>
-          <label className="absolute inset-0 flex items-center justify-center bg-black/40 rounded-full opacity-0 group-hover:opacity-100 cursor-pointer transition-opacity">
-            <Camera className="h-6 w-6 text-white"/><input type="file" accept="image/*" className="hidden" onChange={handleImageUpload}/>
-          </label>
-        </div>
-        <div className="flex items-center gap-2 mt-4">
-          <h2 className="font-heading font-bold text-xl">{user.full_name || user.email}</h2>
-          {isPremium && <ProBadge />}
-        </div>
-        {user.bio && <p className="text-sm text-muted-foreground mt-1 text-center max-w-xs">{user.bio}</p>}
-        {user.city && <p className="text-xs text-muted-foreground flex items-center gap-1 mt-1"><MapPin className="h-3 w-3"/> {user.city}{user.gym_name && <span>· {user.gym_name}</span>}</p>}
-        {user.fitness_interests?.length > 0 && <div className="flex flex-wrap gap-1.5 mt-3 justify-center">{user.fitness_interests.map(i => <span key={i} className="text-xs px-2.5 py-1 rounded-full bg-primary/10 text-primary font-medium">{i}</span>)}</div>}
-
-        {/* Tribes */}
-        {myTribes.length > 0 && (
-          <div className="flex flex-wrap gap-2 mt-3 justify-center">
-            {myTribes.map(m => (
-              <span key={m.tribe_id} className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-secondary border border-border text-muted-foreground">
-                <Shield className="h-3 w-3 text-primary"/>{m.tribes?.name}
-              </span>
-            ))}
+          <div className="text-right">
+            <div className="flex justify-end gap-1.5" aria-hidden="true">
+              {Array.from({ length: Math.max(WEEKLY_MINIMUM, thisWeek) }, (_, i) => <span key={i} className={cn("h-5 w-5 rounded-full", i < thisWeek ? "bg-sun" : "bg-white/15")} />)}
+            </div>
+            <p className="mt-2 text-[15px] text-bone/75">{thisWeek >= WEEKLY_MINIMUM ? `${thisWeek} days this week` : `${thisWeek} of ${WEEKLY_MINIMUM} days this week`}</p>
           </div>
-        )}
-
-        <div className="grid grid-cols-3 gap-4 w-full mt-6">
-          {stats.map(({ label, value, icon: Icon }) => <div key={label} className="bg-card rounded-2xl border border-border p-4 text-center"><Icon className="h-5 w-5 text-primary mx-auto mb-1"/><p className="text-2xl font-heading font-bold">{value}</p><p className="text-[10px] text-muted-foreground uppercase tracking-wider">{label}</p></div>)}
         </div>
+      </div>
 
-        {/* Body weight (premium) */}
-        {!isPremium && (
-          <button onClick={openUpgrade} className="w-full mt-6 bg-card rounded-2xl border border-border p-4 flex items-center gap-3 text-left">
-            <Scale className="h-5 w-5 text-primary flex-shrink-0"/>
+      <Section title="Body">
+        {!isPremium ? (
+          <button onClick={openUpgrade} className="flex w-full items-center gap-4 rounded-3xl bg-card p-4 text-left transition active:scale-[0.98]">
+            <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-sun text-char"><Scale className="h-6 w-6" /></span>
             <span className="flex-1">
-              <span className="block font-heading font-semibold text-sm">Body weight and progress photos</span>
-              <span className="block text-xs text-muted-foreground">See your body change week by week</span>
+              <span className="block text-base font-bold leading-tight">Body weight and progress photos</span>
+              <span className="mt-0.5 block text-sm text-muted-foreground">See your body change week by week</span>
             </span>
             <ProBadge />
           </button>
-        )}
-        {isPremium && (
-          <div className="w-full mt-6 bg-card rounded-2xl border border-border p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Scale className="h-4 w-4 text-primary"/>
-                <p className="font-heading font-semibold text-sm">Body Weight</p>
+        ) : (
+          <Card className="p-5">
+            {latest ? (
+              <div className="flex items-end justify-between">
+                <p className="font-display text-[44px] leading-none tabular-nums">{latest} <span className="font-body text-lg font-semibold text-muted-foreground">kg</span></p>
+                {change !== null && <p className="text-sm font-semibold text-muted-foreground">{change > 0 ? "+" : ""}{change} kg since {shortDate(measured[measured.length - 1].date)}</p>}
               </div>
-              {latestWeight && <span className="font-heading font-bold text-primary">{latestWeight} kg</span>}
-            </div>
-
-            {/* Graph */}
+            ) : <p className="text-[15px] text-muted-foreground">Log your weight in the morning, before you eat.</p>}
             {weightData.length > 1 && (
-              <ResponsiveContainer width="100%" height={120}>
-                <LineChart data={weightData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-                  <XAxis dataKey="date" tick={{ fontSize: 9, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false}/>
-                  <YAxis domain={["auto", "auto"]} tick={{ fontSize: 9, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false}/>
-                  <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} formatter={(v) => [`${v} kg`, "Weight"]}/>
-                  <Line
-                    type="monotone"
-                    dataKey="weight"
-                    stroke="hsl(var(--primary))"
-                    strokeWidth={2}
-                    dot={(props) => {
-                      const { cx, cy, payload } = props;
-                      return (
-                        <circle
-                          key={payload.date}
-                          cx={cx} cy={cy} r={payload.photo_url ? 6 : 4}
-                          fill={payload.photo_url ? "hsl(var(--primary))" : "hsl(var(--card))"}
-                          stroke="hsl(var(--primary))"
-                          strokeWidth={2}
-                          style={{ cursor: "pointer" }}
-                          onClick={() => setSelectedPoint(payload.full)}
-                        />
-                      );
-                    }}
-                    activeDot={{ r: 7, onClick: (_, payload) => setSelectedPoint(payload?.payload?.full) }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
+              <div className="-mx-1 mt-4">
+                <ResponsiveContainer width="100%" height={150}>
+                  <LineChart data={weightData} margin={{ top: 8, right: 10, left: 10, bottom: 0 }}>
+                    <XAxis dataKey="date" tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={40} />
+                    <YAxis hide domain={["dataMin - 1", "dataMax + 1"]} />
+                    <Tooltip contentStyle={{ background: "#16120f", border: 0, borderRadius: 14, fontSize: 13, color: "#f4efe6" }} itemStyle={{ color: "#f4efe6" }} formatter={(v) => [`${v} kg`, "Weight"]} />
+                    <Line type="monotone" dataKey="weight" stroke="#1f4e5f" strokeWidth={3} dot={{ r: 4, fill: "#1f4e5f", strokeWidth: 0 }} activeDot={{ r: 6 }} isAnimationActive={false} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
             )}
-
-            {/* Log input */}
-            <div className="flex gap-2">
-              <Input
-                value={weightInput}
-                onChange={e => setWeightInput(e.target.value)}
-                placeholder="Today's weight (kg)"
-                type="number"
-                className="bg-secondary border-border flex-1 h-9 text-sm"
-              />
-              <label className="h-9 w-9 flex items-center justify-center rounded-xl bg-secondary border border-border cursor-pointer flex-shrink-0 hover:border-primary/40 transition-colors">
-                <Camera className="h-4 w-4 text-muted-foreground"/>
-                <input type="file" accept="image/*" className="hidden" onChange={e => {
+            {photos.length > 0 && (
+              <div className="-mx-5 mt-4 flex gap-2 overflow-x-auto px-5">
+                {photos.map(m => (
+                  <figure key={m.date} className="w-24 flex-shrink-0">
+                    <a href={m.photo_url} target="_blank" rel="noopener noreferrer"><img src={m.photo_url} alt={`Progress photo, ${shortDate(m.date)}`} loading="lazy" className="aspect-[3/4] w-full rounded-2xl object-cover" /></a>
+                    <figcaption className="mt-1 text-[13px] font-medium text-muted-foreground">{shortDate(m.date)}</figcaption>
+                  </figure>
+                ))}
+              </div>
+            )}
+            <div className="mt-5 flex gap-2">
+              <Input aria-label="Today's weight in kilograms" value={weightInput} onChange={e => setWeightInput(e.target.value)} placeholder="Today's kg" type="number" inputMode="decimal" className="min-w-0 flex-1" />
+              <label className={cn("relative flex h-[52px] w-[52px] flex-shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl", weightPhoto ? "" : "bg-secondary")}>
+                {weightPhoto ? <img src={weightPhoto.previewUrl} alt="Your new progress photo" className="h-full w-full object-cover" /> : <Camera className="h-5 w-5" />}
+                <input type="file" accept="image/*" aria-label="Add a progress photo" className="sr-only" onChange={e => {
                   const f = e.target.files?.[0];
                   if (f) setWeightPhoto({ file: f, previewUrl: URL.createObjectURL(f) });
                   e.target.value = "";
-                }}/>
+                }} />
               </label>
-              <Button
-                size="sm"
-                onClick={() => logWeightMutation.mutate({ kg: parseFloat(weightInput), photoFile: weightPhoto?.file })}
-                disabled={!weightInput || logWeightMutation.isPending}
-                className="h-9 rounded-xl font-heading"
-              >
-                {logWeightMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin"/> : "Log"}
-              </Button>
+              <Button className="h-[52px]" onClick={() => logWeightMutation.mutate({ kg: parseFloat(weightInput), photoFile: weightPhoto?.file })} disabled={!(parseFloat(weightInput) > 0) || logWeightMutation.isPending}>Log</Button>
             </div>
-
-            {/* Photo preview */}
-            {weightPhoto && (
-              <div className="relative rounded-xl overflow-hidden h-24">
-                <img src={weightPhoto.previewUrl} alt="progress" className="w-full h-full object-cover"/>
-                <button onClick={() => setWeightPhoto(null)} className="absolute top-1.5 right-1.5 bg-black/60 rounded-full p-1">
-                  <XIcon className="h-3 w-3 text-white"/>
-                </button>
-              </div>
-            )}
-          </div>
+            {weightPhoto && <button onClick={() => setWeightPhoto(null)} className="mt-1 h-10 text-sm font-semibold text-primary">Remove photo</button>}
+          </Card>
         )}
+      </Section>
 
-        {/* Weight point popup */}
-        {selectedPoint && (
-          <Dialog open onOpenChange={() => setSelectedPoint(null)}>
-            <DialogContent className="bg-card border-border max-w-xs">
-              <DialogHeader>
-                <DialogTitle className="font-heading text-sm">{selectedPoint.date} — {selectedPoint.weight_kg} kg</DialogTitle>
-              </DialogHeader>
-              {selectedPoint.photo_url
-                ? <img src={selectedPoint.photo_url} alt="progress" className="w-full rounded-xl object-cover max-h-72"/>
-                : <p className="text-sm text-muted-foreground text-center py-6">No photo for this entry.</p>
-              }
-            </DialogContent>
-          </Dialog>
-        )}
-
-        {/* Admin panel */}
-        {isAdmin && (
-          <div className="w-full mt-6 bg-card rounded-2xl border border-primary/30 p-4">
-            <p className="text-xs font-heading font-bold text-primary uppercase tracking-wider mb-3">⚡ Admin — Grant Pro</p>
-            <div className="flex gap-2">
-              <Input id="admin-email" placeholder="user@email.com" className="bg-secondary border-border flex-1 h-9 text-sm" />
-              <Button size="sm" className="h-9 rounded-xl font-heading" onClick={() => {
-                const val = document.getElementById("admin-email").value.trim();
-                if (val) grantPro(val);
-              }}>Grant Pro</Button>
-            </div>
-          </div>
-        )}
-
-        {/* Subscription management — only for verified pro users */}
-        <div className="w-full mt-4">
-          {isPremium && (
-            <button
-              onClick={() => setManageOpen(true)}
-              className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-secondary transition-colors text-left"
-            >
-              <Sparkles className="h-5 w-5 text-primary" />
-              <span className="text-sm font-medium">Manage Subscription</span>
-            </button>
-          )}
-          <button
-            onClick={handleRestore}
-            className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-secondary transition-colors text-left"
-          >
-            <Settings className="h-5 w-5 text-muted-foreground" />
-            <span className="text-sm font-medium">Restore Purchases</span>
-          </button>
-          {blockedUsers.length > 0 && (
-            <div className="w-full mt-2 mb-1">
-              <p className="text-xs text-muted-foreground font-medium px-3 mb-1">Blocked Users</p>
-              {blockedUsers.map(b => (
-                <div key={b.blocked_user_id} className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-secondary transition-colors">
-                  <div className="h-8 w-8 rounded-full bg-secondary overflow-hidden flex-shrink-0">
-                    {b.profile?.profile_image
-                      ? <img src={b.profile.profile_image} alt="" className="w-full h-full object-cover"/>
-                      : <div className="w-full h-full flex items-center justify-center text-xs font-bold text-muted-foreground">{(b.profile?.full_name||"?")[0]?.toUpperCase()}</div>
-                    }
-                  </div>
-                  <span className="flex-1 text-sm">{b.profile?.full_name || "Unknown user"}</span>
-                  <button onClick={() => handleUnblock(b.blocked_user_id)} className="text-xs text-primary font-medium px-3 py-1 rounded-lg bg-primary/10 hover:bg-primary/20 transition-colors">
-                    Unblock
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-          <button
-            onClick={() => setDeleteOpen(true)}
-            className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-destructive/10 transition-colors text-left"
-          >
-            <Trash2 className="h-5 w-5 text-destructive" />
-            <span className="text-sm font-medium text-destructive">Delete Account</span>
-          </button>
-          <div className="flex gap-4 px-3 pt-1 pb-2 flex-wrap">
-            <a href="https://doc-hosting.flycricket.io/tribe-privacy-policy/7e096891-025c-41fc-8151-f9a99d5c962f/privacy" target="_blank" rel="noopener noreferrer" className="text-xs text-muted-foreground hover:text-foreground transition-colors">Privacy Policy</a>
-            <span className="text-xs text-muted-foreground">·</span>
-            <a href="https://doc-hosting.flycricket.io/tribe-terms-of-use/62be134f-66f3-4e9c-9ccf-3e5070a1cf81/terms" target="_blank" rel="noopener noreferrer" className="text-xs text-muted-foreground hover:text-foreground transition-colors">Terms of Use</a>
-            <span className="text-xs text-muted-foreground">·</span>
-            <a href="https://tribesupportpage.carrd.co/" target="_blank" rel="noopener noreferrer" className="text-xs text-muted-foreground hover:text-foreground transition-colors">Contact Support</a>
-          </div>
-        </div>
-
-        {posts.length > 0 && <div className="w-full mt-6"><p className="text-xs text-muted-foreground font-heading font-medium uppercase tracking-wider mb-3">Your Posts</p><div className="grid grid-cols-3 gap-1.5">{posts.filter(p => p.media_url).map(p => <div key={p.id} className="aspect-square rounded-xl overflow-hidden bg-secondary">{p.media_type==="video" ? <video src={p.media_url} className="w-full h-full object-cover" preload="metadata"/> : <img src={p.media_url} alt="" className="w-full h-full object-cover"/>}</div>)}</div></div>}
-      </div>
-      <UpgradeModal />
-      {/* Manage Subscription sheet — only reachable if isPremium is true */}
-      {manageOpen && isPremium && (
-        <>
-          <div className="fixed inset-0 z-[59] bg-black/50" onClick={() => setManageOpen(false)}/>
-          <div className="fixed bottom-0 left-0 right-0 z-[60] bg-card rounded-t-2xl border-t border-border p-5 pb-10 max-w-lg mx-auto">
-            <div className="w-10 h-1 bg-border rounded-full mx-auto mb-5"/>
-            <p className="font-heading font-bold text-base mb-1">Manage Subscription</p>
-            <p className="text-xs text-muted-foreground mb-4">Your Tribe Pro subscription is active. If you cancel, you keep access until the end of the current billing period.</p>
-            <button
-              className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-destructive/10 hover:bg-destructive/20 transition-colors text-left"
-              onClick={async () => {
-                setManageOpen(false);
-                const { Browser } = await import('@capacitor/browser');
-                const { Capacitor } = await import('@capacitor/core');
-                const url = Capacitor.getPlatform() === 'android'
-                  ? 'https://play.google.com/store/account/subscriptions'
-                  : 'https://apps.apple.com/account/subscriptions';
-                await Browser.open({ url });
-              }}
-            >
-              <XIcon className="h-5 w-5 text-destructive flex-shrink-0"/>
-              <div>
-                <p className="text-sm font-medium text-destructive">Cancel Subscription</p>
-                <p className="text-xs text-muted-foreground">Opens your device's subscription settings</p>
-              </div>
-            </button>
-          </div>
-        </>
+      {myTribes.length > 0 && (
+        <Section title="Your groups">
+          <Card className="divide-y divide-char/10">{myTribes.map(m => <p key={m.tribe_id} className="px-4 py-3.5 text-base font-semibold">{m.tribes?.name}</p>)}</Card>
+        </Section>
       )}
 
-      <Dialog open={goalsOpen} onOpenChange={setGoalsOpen}>
-        <DialogContent className="bg-card border-border max-w-md">
-          <DialogHeader><DialogTitle className="font-heading flex items-center gap-2"><Target className="h-4 w-4"/>Daily protein target</DialogTitle></DialogHeader>
-          <div className="space-y-4 pt-2">
-            {[["Protein (g)","protein_goal"]].map(([label, key]) => (
-              <div key={key}>
-                <Label className="text-xs text-muted-foreground mb-1.5 block">{label}</Label>
-                <Input type="number" value={goals[key]} onChange={e => setGoals(g => ({...g, [key]: parseInt(e.target.value)||0}))} className="bg-secondary border-border"/>
+      {mediaPosts.length > 0 && (
+        <Section title="Your posts">
+          <div className="grid grid-cols-3 gap-1.5 overflow-hidden rounded-3xl">
+            {mediaPosts.map(p => (
+              <div key={p.id} className="aspect-square bg-secondary">
+                {p.media_type === "video" ? <video src={p.media_url} className="h-full w-full object-cover" preload="metadata" /> : <img src={p.media_url} alt="" loading="lazy" className="h-full w-full object-cover" />}
               </div>
             ))}
-            <Button onClick={handleSaveGoals} disabled={saving} className="w-full font-heading font-semibold">{saving ? <Loader2 className="h-4 w-4 animate-spin mr-2"/> : null}Save</Button>
           </div>
+        </Section>
+      )}
+
+      {upgradeModal}
+
+      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Settings</DialogTitle></DialogHeader>
+          <Card className="flex-shrink-0 divide-y divide-char/10 bg-background">
+            <Row onClick={go(setEditOpen)}>Edit profile</Row>
+            <Row onClick={go(setGoalsOpen)} detail={`${user.protein_goal || DEFAULT_PROTEIN_GOAL} g`}>Protein target</Row>
+          </Card>
+          <Card className="flex-shrink-0 divide-y divide-char/10 bg-background">
+            {isPremium ? <Row onClick={go(setManageOpen)}>Manage subscription</Row> : <Row onClick={() => { setSettingsOpen(false); openUpgrade(); }}>Tribe Pro</Row>}
+            <Row onClick={handleRestore}>Restore purchases</Row>
+          </Card>
+          {blockedUsers.length > 0 && (
+            <div>
+              <h3 className="mb-2 text-sm font-semibold">Blocked people</h3>
+              <Card className="divide-y divide-char/10 bg-background">
+                {blockedUsers.map(b => (
+                  <div key={b.blocked_user_id} className="flex items-center gap-3 px-4 py-2.5">
+                    <Avatar src={b.profile?.profile_image} name={b.profile?.full_name} className="h-9 w-9 text-sm" />
+                    <span className="flex-1 truncate text-base font-semibold">{b.profile?.full_name || "Tribe member"}</span>
+                    <Button size="sm" variant="secondary" onClick={() => handleUnblock(b.blocked_user_id)}>Unblock</Button>
+                  </div>
+                ))}
+              </Card>
+            </div>
+          )}
+          <Card className="flex-shrink-0 divide-y divide-char/10 bg-background">
+            <RowLink href={SUPPORT}>Contact support</RowLink>
+            <RowLink href={PRIVACY}>Privacy policy</RowLink>
+            <RowLink href={TERMS}>Terms of use</RowLink>
+          </Card>
+          {isAdmin && (
+            <form className="flex items-end gap-2" onSubmit={e => { e.preventDefault(); if (adminEmail.trim()) grantPro(adminEmail.trim()); }}>
+              <div className="min-w-0 flex-1"><Label htmlFor="admin-email">Admin: give someone Pro</Label><Input id="admin-email" type="email" value={adminEmail} onChange={e => setAdminEmail(e.target.value)} placeholder="Their email" /></div>
+              <Button type="submit" className="h-[52px]">Give Pro</Button>
+            </form>
+          )}
+          <Button variant="secondary" onClick={logout}>Log out</Button>
+          <button onClick={go(setDeleteOpen)} className="-my-2 h-11 text-sm font-semibold text-primary">Delete account</button>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogContent className="bg-card border-border max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="font-heading text-destructive">Delete Account</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 pt-2">
-            <p className="text-sm text-muted-foreground">
-              This permanently deletes your account and all your data — workouts, meals, posts, tribes, and progress photos. This cannot be undone.
-            </p>
-            <div className="flex gap-3">
-              <Button variant="outline" className="flex-1" onClick={() => setDeleteOpen(false)} disabled={deleting}>Cancel</Button>
-              <Button variant="destructive" className="flex-1" onClick={handleDeleteAccount} disabled={deleting}>
-                {deleting ? <Loader2 className="h-4 w-4 animate-spin mr-2"/> : null}Delete
-              </Button>
-            </div>
-          </div>
+      <Dialog open={manageOpen && isPremium} onOpenChange={setManageOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Tribe Pro is on</DialogTitle></DialogHeader>
+          <p className="text-[15px] text-muted-foreground">Change or cancel it in your phone's subscription settings. If you cancel, you keep Pro until the end of the period you paid for.</p>
+          <Button size="lg" variant="secondary" onClick={async () => {
+            setManageOpen(false);
+            const { Browser } = await import("@capacitor/browser");
+            const { Capacitor } = await import("@capacitor/core");
+            await Browser.open({ url: Capacitor.getPlatform() === "android" ? "https://play.google.com/store/account/subscriptions" : "https://apps.apple.com/account/subscriptions" });
+          }}>Open subscription settings</Button>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={goalsOpen} onOpenChange={setGoalsOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Protein target</DialogTitle></DialogHeader>
+          <div><Label htmlFor="protein-goal">Grams a day</Label><Input id="protein-goal" type="number" inputMode="numeric" value={goals.protein_goal || ""} onChange={e => setGoals({ protein_goal: parseInt(e.target.value) || 0 })} /></div>
+          <Button size="lg" onClick={() => save(goals, () => setGoalsOpen(false))} disabled={saving || !goals.protein_goal}>{saving && <Loader2 className="animate-spin" />}Save</Button>
         </DialogContent>
       </Dialog>
 
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent className="bg-card border-border max-w-md">
-          <DialogHeader><DialogTitle className="font-heading">Edit Profile</DialogTitle></DialogHeader>
-          <div className="space-y-4 pt-2">
-            <div><Label className="text-xs text-muted-foreground mb-1.5 block">Name</Label><Input value={form.full_name} onChange={e => setForm({...form, full_name: e.target.value})} placeholder="Your name" className="bg-secondary border-border"/></div>
-            <div><Label className="text-xs text-muted-foreground mb-1.5 block">Bio</Label><Textarea value={form.bio} onChange={e => setForm({...form, bio: e.target.value})} placeholder="Tell your tribe about you" className="bg-secondary border-border resize-none"/></div>
-            <div><Label className="text-xs text-muted-foreground mb-1.5 block">City</Label><Input value={form.city} onChange={e => setForm({...form, city: e.target.value})} placeholder="Los Angeles" className="bg-secondary border-border"/></div>
-            <div><Label className="text-xs text-muted-foreground mb-1.5 block">Gym</Label><Input value={form.gym_name} onChange={e => setForm({...form, gym_name: e.target.value})} placeholder="Gold's Gym" className="bg-secondary border-border"/></div>
-            <div><Label className="text-xs text-muted-foreground mb-1.5 block">Fitness interests (comma separated)</Label><Input value={form.fitness_interests} onChange={e => setForm({...form, fitness_interests: e.target.value})} placeholder="powerlifting, running, yoga" className="bg-secondary border-border"/></div>
-            <Button onClick={handleSave} disabled={saving} className="w-full font-heading font-semibold">{saving ? <Loader2 className="h-4 w-4 animate-spin mr-2"/> : null}Save Changes</Button>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Edit profile</DialogTitle></DialogHeader>
+          <div><Label htmlFor="p-name">Name</Label><Input id="p-name" value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} /></div>
+          <div><Label htmlFor="p-bio">About you</Label><Textarea id="p-bio" value={form.bio} onChange={e => setForm({ ...form, bio: e.target.value })} /></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><Label htmlFor="p-city">City</Label><Input id="p-city" value={form.city} onChange={e => setForm({ ...form, city: e.target.value })} /></div>
+            <div><Label htmlFor="p-gym">Gym</Label><Input id="p-gym" value={form.gym_name} onChange={e => setForm({ ...form, gym_name: e.target.value })} /></div>
           </div>
+          <div><Label htmlFor="p-into">What you're into, separated by commas</Label><Input id="p-into" value={form.fitness_interests} onChange={e => setForm({ ...form, fitness_interests: e.target.value })} placeholder="Lifting, surfing, hiking" /></div>
+          <Button size="lg" onClick={handleSave} disabled={saving}>{saving && <Loader2 className="animate-spin" />}Save</Button>
         </DialogContent>
       </Dialog>
-    </div>
+
+      <Confirm
+        open={deleteOpen}
+        onClose={() => { if (!deleting) setDeleteOpen(false); }}
+        title="Delete your account?"
+        text="This deletes your account, workouts, meals, posts, groups and progress photos for good. You can't undo it."
+        action={deleting ? "Deleting" : "Delete"}
+        onConfirm={(e) => { e.preventDefault(); if (!deleting) handleDeleteAccount(); }}
+      />
+    </Screen>
   );
 }

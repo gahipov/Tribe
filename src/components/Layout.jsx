@@ -1,42 +1,50 @@
 import { Outlet, Link, useLocation } from "react-router-dom";
-import { Home, Dumbbell, UtensilsCrossed, Users, User } from "lucide-react";
+import { Sun, Dumbbell, Beef, Users, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import UploadBanner from "@/components/UploadBanner";
+import { WorkoutSessionProvider } from "@/lib/workoutSession";
 
-const navItems = [
-  { path: "/",          icon: Home,            label: "Feed",      tour: "feed"      },
-  { path: "/workouts",  icon: Dumbbell,        label: "Workouts",  tour: "workouts"  },
-  { path: "/nutrition", icon: UtensilsCrossed, label: "Nutrition", tour: "nutrition" },
-  { path: "/discover",  icon: Users,           label: "Discover",  tour: null        },
-  { path: "/profile",   icon: User,            label: "Profile",   tour: "profile"   },
+const TABS = [
+  { path: "/", icon: Sun, label: "Today", tour: "today" },
+  { path: "/workouts", icon: Dumbbell, label: "Train", tour: "train" },
+  { path: "/nutrition", icon: Beef, label: "Eat", tour: "eat" },
+  { path: "/tribe", icon: Users, label: "Tribe", tour: "tribe" },
+  { path: "/profile", icon: User, label: "Me", tour: "me" },
 ];
 
 export default function Layout() {
   const { pathname } = useLocation();
+  const today = pathname === "/";
   return (
-    <div className="bg-background flex flex-col overflow-hidden" style={{ height: "100dvh", paddingTop: "env(safe-area-inset-top)" }}>
-      <main className={pathname === "/" ? "flex-1 overflow-hidden" : "flex-1 overflow-y-auto pb-20"}>
-        <Outlet />
-      </main>
-      <UploadBanner />
-      <nav className="bg-char z-50 flex-shrink-0" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-        <div className="max-w-lg mx-auto flex items-center justify-around py-2 px-2">
-          {navItems.map(({ path, icon: Icon, label, tour }) => {
-            const active = path === "/" ? pathname === "/" : pathname.startsWith(path);
-            return (
-              <Link
-                key={path}
-                to={path}
-                data-tour={tour || undefined}
-                className={cn("flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl transition-all duration-200", active ? "text-sun" : "text-sand")}
-              >
-                <Icon className="h-5 w-5" />
-                <span className="text-[11px] font-bold">{label}</span>
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
-    </div>
+    <WorkoutSessionProvider>
+      <div className="flex h-dvh flex-col overflow-hidden bg-background">
+        {/* Today's sunrise runs up behind the status bar; other screens start below it */}
+        <main key={pathname} className="flex-1 overflow-y-auto overscroll-contain" style={today ? undefined : { paddingTop: "env(safe-area-inset-top)" }}>
+          <Outlet />
+        </main>
+        <UploadBanner />
+        <nav aria-label="Main" className="z-50 flex-shrink-0 border-t border-char/10 bg-card" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+          <div className="mx-auto flex max-w-lg px-2 pb-1.5 pt-2">
+            {TABS.map(({ path, icon: Icon, label, tour }) => {
+              const active = path === "/" ? today : pathname.startsWith(path);
+              return (
+                <Link
+                  key={path}
+                  to={path}
+                  data-tour={tour}
+                  aria-current={active ? "page" : undefined}
+                  className={cn("flex flex-1 flex-col items-center gap-1 transition active:scale-95", active ? "text-foreground" : "text-muted-foreground")}
+                >
+                  <span className={cn("flex h-8 w-14 items-center justify-center rounded-full transition-colors", active && "bg-sun text-char")}>
+                    <Icon className="h-[22px] w-[22px]" strokeWidth={active ? 2.25 : 1.9} />
+                  </span>
+                  <span className={cn("text-[11px] leading-none", active ? "font-bold" : "font-medium")}>{label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+      </div>
+    </WorkoutSessionProvider>
   );
 }

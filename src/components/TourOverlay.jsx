@@ -1,15 +1,16 @@
 import { useState, useEffect, useCallback } from "react";
 import ReactDOM from "react-dom";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 const TOUR_KEY = "tribe_tour_done";
 
 const STOPS = [
-  { target: "feed",        title: "Welcome to Tribe 👋",    desc: "Your tribe's posts, workouts, and wins appear here." },
-  { target: "create-post", title: "Share your progress",    desc: "Post photos, videos, and updates with your tribe." },
-  { target: "nutrition",   title: "Eat real food",          desc: "Hit your protein target. No calorie counting." },
-  { target: "workouts",    title: "Log your workouts",      desc: "Build plans, track sets, and watch your strength grow." },
-  { target: "profile",     title: "Your profile",           desc: "View your stats, goals, and premium features." },
+  { target: "today", title: "Lock in your day",  desc: "Tick off six habits. The sun climbs with every one." },
+  { target: "train", title: "Follow a plan",     desc: "Your next workout is ready, with last time's weights to beat." },
+  { target: "eat",   title: "Eat real food",     desc: "Hit your protein. No calorie counting." },
+  { target: "tribe", title: "Train with people", desc: "Posts, groups and events from everyone in the Tribe." },
+  { target: "me",    title: "Watch it add up",   desc: "Your streak and your body, week by week." },
 ];
 
 function getRect(target) {
@@ -56,43 +57,19 @@ export default function TourOverlay({ onDone }) {
   };
 
   const overlay = (
-    <div className="animate-in fade-in duration-300" style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, width: "100%", height: "100%", zIndex: 9999 }}>
-      {/* Dark overlay with spotlight cutout */}
-      <div
-        className="absolute inset-0 transition-[clip-path] duration-300"
-        style={{
-          background: "rgba(0,0,0,0.78)",
-          clipPath: buildClipPath(rect),
-        }}
-      />
-      {/* Tooltip always centered */}
-      <div
-        className="bg-card border border-border rounded-2xl shadow-2xl p-4 space-y-2"
-        style={{
-          position: "absolute",
-          top: "50%",
-          left: "50%",
-          transform: "translate(-50%, -50%)",
-          width: "min(280px, calc(100vw - 24px))",
-          zIndex: 10000,
-          maxWidth: "calc(100vw - 24px)",
-          boxSizing: "border-box",
-        }}
-      >
-        <div className="flex items-start justify-between gap-2">
-          <p className="font-heading font-bold text-sm text-foreground">{stop.title}</p>
-          <span className="text-xs text-muted-foreground flex-shrink-0">{step + 1} of {STOPS.length}</span>
-        </div>
-        <p className="text-xs text-muted-foreground leading-relaxed">{stop.desc}</p>
-        <div className="flex gap-2 pt-1">
-          {step === 0 && (
-            <Button variant="ghost" size="sm" className="text-xs h-7" onClick={finish}>
-              Skip
-            </Button>
-          )}
-          <Button size="sm" className="text-xs h-7 ml-auto font-heading" onClick={next}>
-            {step < STOPS.length - 1 ? "Next" : "Done"}
-          </Button>
+    <div role="dialog" aria-label={stop.title} className="fixed inset-0 z-[90] animate-in fade-in duration-300">
+      <div className="absolute inset-0 bg-char/70 transition-[clip-path] duration-300" style={{ clipPath: buildClipPath(rect, 2) }} />
+      <div className="absolute inset-x-5 mx-auto max-w-md rounded-[28px] bg-card p-5 shadow-2xl" style={{ bottom: rect ? window.innerHeight - rect.top + 16 : "40%" }}>
+        <h2 className="font-display text-[28px] uppercase leading-tight">{stop.title}</h2>
+        <p className="mt-1 text-base text-muted-foreground">{stop.desc}</p>
+        <div className="mt-5 flex items-center justify-between">
+          <div className="flex gap-1.5" aria-label={`${step + 1} of ${STOPS.length}`}>
+            {STOPS.map((s, i) => <span key={s.target} className={cn("h-2 w-2 rounded-full", i === step ? "bg-primary" : "bg-char/15")} />)}
+          </div>
+          <div className="flex gap-2">
+            {step < STOPS.length - 1 && <Button variant="ghost" size="sm" onClick={finish}>Skip</Button>}
+            <Button size="sm" onClick={next}>{step < STOPS.length - 1 ? "Next" : "Let's go"}</Button>
+          </div>
         </div>
       </div>
     </div>

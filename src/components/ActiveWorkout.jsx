@@ -1,13 +1,18 @@
-import { useState, useEffect, useRef } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { ChevronLeft, ChevronRight, X, Check, Clock, Dumbbell, TrendingUp, Trophy, RotateCcw, ChevronUp, ChevronDown } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { useEffect, useRef, useState } from "react";
+import { ArrowUp, Check, ChevronLeft, ChevronRight, Minus, Plus, X } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { supabase } from "@/api/supabaseClient";
 import { useAuth } from "@/lib/AuthContext";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useWorkouts } from "@/hooks/useTribeData";
+import { useLightStatusBar } from "@/hooks/useStatusBar";
 import { saveWorkoutDraft, clearWorkoutDraft, resumeStartTime } from "@/lib/workoutDraft";
+import { buildWorkoutNotes, personalBests, volumeKg } from "@/lib/workouts";
+import { localDate } from "@/lib/nutrition";
+import { celebrate, tap } from "@/lib/haptics";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import SunScene from "@/components/SunScene";
 
 // Returns last session weight (kg) and whether progression is available — does NOT auto-apply
 function getSuggested(exercise, history) {
@@ -27,481 +32,321 @@ function getSuggested(exercise, history) {
   return { weight: 0, reps: exercise.reps_target, isProgression: false, setLogs: null };
 }
 
-// Parse "8-10" -> { min: 8, max: 10, target: 10 }
+// "8-10" aims for the top of the range
 function parseReps(repsStr) {
-  if (!repsStr) return { min: 8, max: 12, target: 10 };
-  const str = String(repsStr);
-  if (str.includes("-")) {
-    const [min, max] = str.split("-").map(Number);
-    return { min, max, target: max };
-  }
-  const n = parseInt(str);
-  return { min: n, max: n, target: n };
+  const numbers = String(repsStr || "").match(/\d+/g);
+  return { target: numbers ? Number(numbers[numbers.length - 1]) : 10 };
 }
 
-// Rest timer component
-function RestTimer({ seconds, onDone }) {
-  const [remaining, setRemaining] = useState(seconds);
-  useEffect(() => {
-    if (remaining <= 0) { onDone(); return; }
-    const t = setTimeout(() => setRemaining(r => r - 1), 1000);
-    return () => clearTimeout(t);
-  }, [remaining]);
+function parseRestSeconds(rest) {
+  const n = parseInt(rest) || 60;
+  return rest?.includes("min") ? n * 60 : n;
+}
 
-  const pct = (remaining / seconds) * 100;
-  const r = 28;
-  const circ = 2 * Math.PI * r;
+function formatTime(s) {
+  const h = Math.floor(s / 3600);
+  const mm = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(mm).padStart(2, "0")}:${ss}` : `${mm}:${ss}`;
+}
+
+const kg = (n) => `${Number(n) || 0} kg`;
+
+function RestBar({ until, total, onDone, onAdd }) {
+  const [now, setNow] = useState(Date.now());
+  const left = Math.max(0, Math.ceil((until - now) / 1000));
+
+  // Counts against the clock, so it stays right when the phone was locked
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => {
+    if (left > 0) return;
+    celebrate();
+    onDone();
+  }, [left === 0]);
+
   return (
-    <div className="flex flex-col items-center gap-3 py-4">
-      <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest">Rest</p>
-      <div className="relative h-20 w-20">
-        <svg className="absolute inset-0 -rotate-90" viewBox="0 0 64 64">
-          <circle cx="32" cy="32" r={r} fill="none" stroke="hsl(var(--secondary))" strokeWidth="4" />
-          <circle cx="32" cy="32" r={r} fill="none" stroke="hsl(var(--primary))" strokeWidth="4"
-            strokeDasharray={circ} strokeDashoffset={circ * (1 - pct / 100)}
-            className="transition-all duration-1000" strokeLinecap="round" />
-        </svg>
-        <div className="absolute inset-0 flex items-center justify-center">
-          <span className="text-xl font-bold font-heading tabular-nums">{remaining}s</span>
-        </div>
+    <div className="relative mb-3 overflow-hidden rounded-2xl bg-char text-bone">
+      <div className="absolute inset-y-0 left-0 bg-white/15 transition-[width] duration-300 ease-linear" style={{ width: `${Math.min(100, (left / total) * 100)}%` }} />
+      <div className="relative flex h-14 items-center gap-1 pl-4 pr-2">
+        <span className="text-[15px] font-semibold">Rest</span>
+        <span role="timer" className="ml-2 flex-1 font-display text-2xl tabular-nums text-sun">{formatTime(left)}</span>
+        <button onClick={onAdd} className="h-10 rounded-full px-3 text-sm font-semibold active:bg-white/10">+15 s</button>
+        <button onClick={onDone} className="h-10 rounded-full px-3 text-sm font-semibold active:bg-white/10">Skip</button>
       </div>
-      <button onClick={onDone} className="text-xs text-primary font-medium">Skip rest</button>
     </div>
   );
 }
 
-export default function ActiveWorkout({ plan, day, draft, onFinish, onCancel }) {
+function Stepper({ label, value, step, min, onChange, decimal }) {
+  const change = (by) => { tap(); onChange(Math.max(min, Math.round(((Number(value) || 0) + by) * 100) / 100)); };
+  return (
+    <div className="min-w-0 flex-1 text-center">
+      <input
+        aria-label={label}
+        type="number"
+        inputMode={decimal ? "decimal" : "numeric"}
+        value={value || ""}
+        placeholder="0"
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => onChange((decimal ? parseFloat(e.target.value) : parseInt(e.target.value)) || 0)}
+        className="w-full bg-transparent text-center font-display text-[56px] leading-none tabular-nums placeholder:text-char/25 focus:text-primary focus:outline-none"
+      />
+      <p className="mt-1 text-sm font-medium text-muted-foreground">{label}</p>
+      <div className="mt-3 flex justify-center gap-2">
+        <button aria-label={`Less ${label}`} onClick={() => change(-step)} className="flex h-12 flex-1 items-center justify-center rounded-2xl bg-secondary transition active:scale-95"><Minus className="h-5 w-5" /></button>
+        <button aria-label={`More ${label}`} onClick={() => change(step)} className="flex h-12 flex-1 items-center justify-center rounded-2xl bg-secondary transition active:scale-95"><Plus className="h-5 w-5" /></button>
+      </div>
+    </div>
+  );
+}
+
+function Summary({ day, elapsed, saved, bests, onClose }) {
+  const sets = saved.reduce((n, e) => n + e.sets, 0);
+  const volume = Math.round(volumeKg(saved));
+  return (
+    <div className="fixed inset-0 z-[60] flex flex-col overflow-y-auto bg-sea text-bone">
+      <div className="relative h-[42dvh] min-h-[280px] flex-shrink-0 overflow-hidden bg-primary">
+        <SunScene progress={1} sunX={195} className="absolute inset-0" />
+      </div>
+      <div className="mx-auto flex w-full max-w-lg flex-1 flex-col px-5" style={{ paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))" }}>
+        <h1 className="font-display text-[44px] uppercase leading-[1.05]">Workout done</h1>
+        <p className="mt-1 text-base text-bone/80">{day.focus || day.day}</p>
+        <dl className="mt-6 grid grid-cols-3 gap-3 border-y border-white/15 py-4">
+          {[[formatTime(elapsed), "time"], [sets, sets === 1 ? "set" : "sets"], [volume.toLocaleString(), "kg lifted"]].map(([value, label]) => (
+            <div key={label} className="flex flex-col-reverse">
+              <dt className="text-sm text-bone/75">{label}</dt>
+              <dd className="font-display text-3xl tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        {bests.length > 0 && (
+          <div className="mt-5 rounded-3xl bg-sun p-4 text-char">
+            <h2 className="text-[15px] font-bold">{bests.length === 1 ? "New best weight" : "New best weights"}</h2>
+            <ul className="mt-1 space-y-1">
+              {bests.map((b) => (
+                <li key={b.name} className="flex justify-between gap-3 text-[15px]"><span className="truncate">{b.name}</span><span className="font-bold tabular-nums">{kg(b.kg)}</span></li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <Button variant="sun" size="lg" className="mt-auto w-full" onClick={onClose}>Done</Button>
+      </div>
+    </div>
+  );
+}
+
+export default function ActiveWorkout({ plan, day, draft, onSaved, onClose }) {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const { data: history = [] } = useWorkouts();
   const [exIdx, setExIdx] = useState(draft?.exIdx ?? 0);
   const [startTime] = useState(() => resumeStartTime(draft));
   const [elapsed, setElapsed] = useState(() => Math.floor((Date.now() - startTime) / 1000));
-  const [resting, setResting] = useState(false);
-  const [restSeconds, setRestSeconds] = useState(0);
-  // setLogs: { [exIdx]: [{ reps, weight, done }] }
-  const [logs, setLogs] = useState(draft?.logs ?? {});
-  const [done, setDone] = useState(false);
+  const [rest, setRest] = useState(null); // { until, total }
+  const [logs, setLogs] = useState(draft?.logs ?? {}); // { [exIdx]: [{ reps, weight, done }] }
   const [progressionPrompted, setProgressionPrompted] = useState(draft?.progressionPrompted ?? {});
-  const swipeStartX = useRef(null);
+  const [summary, setSummary] = useState(null);
+  const swipeStart = useRef(null);
+  useLightStatusBar("#1f4e5f");
 
-  // Timer
   useEffect(() => {
+    if (summary) return;
     const t = setInterval(() => setElapsed(Math.floor((Date.now() - startTime) / 1000)), 1000);
     return () => clearInterval(t);
-  }, []);
-
-  const { user } = useAuth();
+  }, [summary, startTime]);
 
   // Save progress after every change, once something has been logged
   useEffect(() => {
-    if (!user?.id || done || Object.keys(logs).length === 0) return;
+    if (!user?.id || summary || Object.keys(logs).length === 0) return;
     saveWorkoutDraft(user.id, { plan, day, startTime, exIdx, logs, progressionPrompted });
-  }, [user?.id, done, plan, day, startTime, exIdx, logs, progressionPrompted]);
-
-  const { data: history = [] } = useQuery({
-    queryKey: ["workouts"],
-    queryFn: async () => {
-      const { data } = await supabase.from('workouts').select('*').eq('user_id', user.id).order('date', { ascending: false }).limit(20);
-      return data || [];
-    },
-    enabled: !!user,
-  });
+  }, [user?.id, summary, plan, day, startTime, exIdx, logs, progressionPrompted]);
 
   const saveMutation = useMutation({
     mutationFn: async (data) => {
-      const { error } = await supabase.from('workouts').insert({ ...data, user_id: user.id });
+      const { error } = await supabase.from("workouts").insert({ ...data, user_id: user.id });
       if (error) throw error;
     },
-    onSuccess: () => {
+    onSuccess: (_, data) => {
+      const before = personalBests(history);
+      const bests = Object.entries(personalBests([data])).filter(([key, b]) => before[key] && b.kg > before[key].kg).map(([, b]) => b);
       clearWorkoutDraft(user.id);
+      onSaved?.();
+      celebrate();
+      setSummary({ saved: data.exercises, bests });
       queryClient.invalidateQueries({ queryKey: ["workouts"] });
-      toast.success("Workout saved! 💪");
-      setDone(true);
     },
     onError: () => toast.error("Couldn't save. Your sets are kept on this phone, so try again."),
   });
 
-  const exercises = day.exercises.map(ex => {
-    const repsInfo = parseReps(ex.reps);
-    return { ...ex, reps_target: repsInfo.target, reps_min: repsInfo.min, reps_max: repsInfo.max, reps_str: ex.reps };
+  const exercises = day.exercises.map((ex) => {
+    const { target } = parseReps(ex.reps);
+    return { ...ex, sets: Math.max(1, parseInt(ex.sets) || 1), reps_target: target || 10 };
   });
-
   const current = exercises[exIdx];
-  const suggested = getSuggested(current, history);
+  const last = getSuggested(current, history);
+  const sets = logs[exIdx] || Array.from({ length: current.sets }, () => ({ reps: last.reps || current.reps_target, weight: last.weight || 0, done: false }));
+  const activeSet = sets.findIndex((s) => !s.done);
+  const allDone = (i) => !!logs[i]?.length && logs[i].every((s) => s.done);
+  const isLast = exIdx === exercises.length - 1;
+  const showProgression = last.isProgression && last.weight > 0 && !progressionPrompted[exIdx] && !logs[exIdx];
 
-  // Init log for current exercise if needed
-  const currentLog = logs[exIdx] || Array.from({ length: current.sets }, () => ({
-    reps: suggested.reps || current.reps_target,
-    weight: suggested.weight || 0,
-    done: false,
-  }));
+  const setSets = (next) => setLogs((prev) => ({ ...prev, [exIdx]: next }));
 
-  const showProgressionPrompt = suggested.isProgression && !progressionPrompted[exIdx] && !logs[exIdx];
+  // A new weight carries over to the sets still to come
+  const updateActive = (field, value) => setSets(sets.map((s, i) =>
+    i === activeSet || (field === "weight" && i > activeSet && !s.done) ? { ...s, [field]: value } : s));
 
-  const applyProgression = (accept) => {
-    if (accept) {
-      const newWeight = suggested.weight + 2.5;
-      setLogs(prev => ({
-        ...prev,
-        [exIdx]: Array.from({ length: current.sets }, () => ({
-          reps: suggested.reps || current.reps_target,
-          weight: newWeight,
-          done: false,
-        })),
-      }));
-    }
-    setProgressionPrompted(prev => ({ ...prev, [exIdx]: true }));
-  };
-
-  const setCurrentLog = (updater) => {
-    setLogs(prev => ({
-      ...prev,
-      [exIdx]: typeof updater === "function" ? updater(prev[exIdx] || currentLog) : updater,
-    }));
-  };
-
-  const updateSet = (setIdx, field, value) => {
-    setCurrentLog(prev => {
-      const updated = [...(prev || currentLog)];
-      updated[setIdx] = { ...updated[setIdx], [field]: value };
-      return updated;
-    });
-  };
-
-  const toggleSetDone = (setIdx) => {
-    const sets = logs[exIdx] || currentLog;
-    const allPrevDone = sets.slice(0, setIdx).every(s => s.done);
-    if (setIdx > 0 && !allPrevDone) return; // must do in order
-    setCurrentLog(prev => {
-      const updated = [...(prev || currentLog)];
-      updated[setIdx] = { ...updated[setIdx], done: !updated[setIdx].done };
-      return updated;
-    });
-    // Start rest timer after completing a set (not the last one)
-    const sets2 = logs[exIdx] || currentLog;
-    if (!sets2[setIdx]?.done && setIdx < current.sets - 1) {
-      const restSecs = parseRestSeconds(current.rest);
-      setRestSeconds(restSecs);
-      setResting(true);
+  const finishSet = () => {
+    tap();
+    setSets(sets.map((s, i) => (i === activeSet ? { ...s, done: true } : s)));
+    if (sets.filter((s) => !s.done).length > 1) {
+      const total = parseRestSeconds(current.rest);
+      setRest({ until: Date.now() + total * 1000, total });
     }
   };
+  const undoSet = (i) => { setRest(null); setSets(sets.map((s, j) => (j === i ? { ...s, done: false } : s))); };
+  const addSet = () => setSets([...sets, { ...sets[sets.length - 1], done: false }]);
+  const removeSet = () => setSets(sets.slice(0, -1));
 
-  const allSetsDone = (idx) => {
-    const l = logs[idx];
-    if (!l) return false;
-    return l.every(s => s.done);
+  const answerProgression = (accept) => {
+    if (accept) setSets(sets.map((s) => ({ ...s, weight: last.weight + 2.5 })));
+    setProgressionPrompted((prev) => ({ ...prev, [exIdx]: true }));
   };
 
-  const parseRestSeconds = (restStr) => {
-    if (!restStr) return 60;
-    if (restStr.includes("min")) return parseInt(restStr) * 60;
-    return parseInt(restStr) || 60;
+  const goTo = (i) => {
+    if (i < 0 || i >= exercises.length || i === exIdx) return;
+    setRest(null);
+    setExIdx(i);
   };
 
-  const goNext = () => {
-    if (exIdx < exercises.length - 1) setExIdx(i => i + 1);
-  };
-  const goPrev = () => {
-    if (exIdx > 0) setExIdx(i => i - 1);
-  };
-
-  // Swipe handling
-  const handleTouchStart = (e) => { swipeStartX.current = e.touches[0].clientX; };
   const handleTouchEnd = (e) => {
-    if (swipeStartX.current === null) return;
-    const diff = swipeStartX.current - e.changedTouches[0].clientX;
-    if (Math.abs(diff) > 50) {
-      if (diff > 0) goNext();
-      else goPrev();
-    }
-    swipeStartX.current = null;
+    if (!swipeStart.current) return;
+    const dx = swipeStart.current.x - e.changedTouches[0].clientX;
+    const dy = swipeStart.current.y - e.changedTouches[0].clientY;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) goTo(exIdx + (dx > 0 ? 1 : -1));
+    swipeStart.current = null;
   };
 
   const handleFinish = () => {
-    const exercisesData = exercises.map((ex, i) => {
-      const sets = logs[i] || [];
-      const doneSets = sets.filter(s => s.done);
-      const lastSet = doneSets[doneSets.length - 1];
+    const saved = exercises.map((ex, i) => {
+      const done = (logs[i] || []).filter((s) => s.done);
+      const lastSet = done[done.length - 1];
       return {
         name: ex.name,
-        sets: doneSets.length,
+        sets: done.length,
         reps: lastSet?.reps || ex.reps_target,
-        weight_lbs: lastSet?.weight || 0,
-        set_logs: doneSets.map(({ reps, weight }) => ({ reps, weight_kg: weight })),
+        weight_lbs: lastSet?.weight || 0, // holds kilograms, despite its name
+        set_logs: done.map(({ reps, weight }) => ({ reps, weight_kg: weight })),
       };
-    }).filter(ex => ex.sets > 0);
+    }).filter((ex) => ex.sets > 0);
 
-    if (exercisesData.length === 0) {
-      toast.info("Tick off at least one set before you finish.");
+    if (saved.length === 0) {
+      toast("Finish at least one set first.");
       return;
     }
-
-    // Build progressive overload notes: mark exercises where all sets completed
-    const poFlags = exercises.map((ex, i) => allSetsDone(i) ? `PO_COMPLETE:${ex.name}` : null).filter(Boolean).join(",");
-
     saveMutation.mutate({
-      date: new Date().toISOString().split("T")[0],
+      date: localDate(),
       workout_type: "strength",
       duration_minutes: Math.round(elapsed / 60),
-      notes: poFlags,
-      exercises: exercisesData,
+      notes: buildWorkoutNotes(day.focus || day.day, exercises.filter((_, i) => allDone(i)).map((ex) => ex.name)),
+      exercises: saved,
     });
   };
 
-  const formatTime = (s) => {
-    const m = Math.floor(s / 60);
-    const sec = s % 60;
-    return `${m}:${sec.toString().padStart(2, "0")}`;
-  };
-
-  if (done) {
-    const totalSets = Object.values(logs).reduce((acc, l) => acc + (l?.filter(s => s.done).length || 0), 0);
-    const completedExercises = exercises.filter((_, i) => allSetsDone(i)).length;
-    return (
-      <div className="fixed inset-0 bg-background flex flex-col items-center justify-center p-6 z-[60]" style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))', paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}>
-        <div className="text-center space-y-4 max-w-sm w-full">
-          <div className="h-24 w-24 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-2">
-            <Trophy className="h-12 w-12 text-primary" />
-          </div>
-          <h2 className="font-display uppercase leading-tight text-4xl">Crushed it! 💪</h2>
-          <p className="text-muted-foreground text-sm">{day.focus} complete</p>
-          <div className="grid grid-cols-3 gap-3 mt-6">
-            {[
-              { label: "Duration", value: formatTime(elapsed) },
-              { label: "Exercises", value: `${completedExercises}/${exercises.length}` },
-              { label: "Total Sets", value: totalSets },
-            ].map(({ label, value }) => (
-              <div key={label} className="bg-card rounded-2xl border border-border p-3 text-center">
-                <p className="text-lg font-bold font-heading text-primary">{value}</p>
-                <p className="text-[10px] text-muted-foreground">{label}</p>
-              </div>
-            ))}
-          </div>
-          <Button className="w-full font-heading mt-4" onClick={onFinish}>Back to Workouts</Button>
-        </div>
-      </div>
-    );
-  }
-
-  const sets = logs[exIdx] || currentLog;
-  const completedSets = sets.filter(s => s.done).length;
+  if (summary) return <Summary day={day} elapsed={elapsed} {...summary} onClose={onClose} />;
 
   return (
     <div
-      className="fixed inset-0 bg-background flex flex-col z-[60] select-none"
-      onTouchStart={handleTouchStart}
+      className="fixed inset-0 z-[60] flex select-none flex-col bg-sea text-bone"
+      onTouchStart={(e) => { swipeStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
       onTouchEnd={handleTouchEnd}
     >
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 pb-3 border-b border-border flex-shrink-0" style={{ paddingTop: 'max(1rem, env(safe-area-inset-top))' }}>
-        <button onClick={onCancel} className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors">
-          <X className="h-5 w-5" />
-        </button>
-        <div className="text-center">
-          <p className="text-xs text-muted-foreground font-medium">{day.focus}</p>
-          <div className="flex items-center gap-1 text-xs text-primary font-heading font-semibold justify-center">
-            <Clock className="h-3 w-3" />{formatTime(elapsed)}
-          </div>
+      <div className="mx-auto w-full max-w-lg flex-shrink-0 px-5 pb-5" style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}>
+        <div className="-mx-2 flex items-center justify-between">
+          <button aria-label="Leave workout" onClick={onClose} className="flex h-11 w-11 items-center justify-center rounded-full active:bg-white/10"><X className="h-6 w-6" /></button>
+          <span className="text-base font-bold tabular-nums">{formatTime(elapsed)}</span>
+          <button onClick={handleFinish} disabled={saveMutation.isPending} className="h-11 rounded-full px-3 text-[15px] font-semibold active:bg-white/10 disabled:opacity-50">Finish</button>
         </div>
-        <Button size="sm" variant="outline" onClick={handleFinish} disabled={saveMutation.isPending}
-          className="rounded-xl text-xs font-heading border-primary text-primary hover:bg-primary hover:text-primary-foreground">
-          Finish
-        </Button>
+
+        <div className="mt-1 flex gap-1.5">
+          {exercises.map((ex, i) => (
+            <button key={i} onClick={() => goTo(i)} aria-label={`Go to ${ex.name}`} className="flex h-6 flex-1 items-center">
+              <span className={cn("h-[5px] w-full rounded-full", allDone(i) ? "bg-sun" : i === exIdx ? "bg-bone" : "bg-white/20")} />
+            </button>
+          ))}
+        </div>
+
+        <p className="mt-2 text-sm font-semibold text-bone/75">Exercise {exIdx + 1} of {exercises.length}</p>
+        <h1 className="mt-1 line-clamp-2 font-display text-[34px] uppercase leading-[1.08]">{current.name}</h1>
+        <p className="mt-1.5 text-[15px] text-bone/80">
+          {[`${current.sets} sets`, current.reps && `${current.reps} reps`, current.rest && `rest ${current.rest}`].filter(Boolean).join(" · ")}
+        </p>
+        {current.notes && <p className="mt-0.5 text-[15px] text-bone/80">{current.notes}</p>}
       </div>
 
-      {/* Exercise progress dots */}
-      <div className="flex items-center justify-center gap-1.5 py-3 flex-shrink-0">
-        {exercises.map((_, i) => (
-          <button key={i} onClick={() => setExIdx(i)}
-            className={cn("rounded-full transition-all duration-200",
-              i === exIdx ? "w-6 h-2 bg-primary" :
-              allSetsDone(i) ? "w-2 h-2 bg-primary/40" :
-              "w-2 h-2 bg-secondary"
-            )} />
-        ))}
-      </div>
-
-      {/* Main content */}
-      <div className="flex-1 overflow-y-auto px-4 pb-4">
-        {/* Exercise header */}
-        <div className="mb-4">
-          <div className="flex items-start justify-between mb-1">
-            <div className="flex-1">
-              <p className="text-xs text-muted-foreground font-medium mb-0.5">
-                Exercise {exIdx + 1} of {exercises.length}
-              </p>
-              <h2 className="font-display uppercase leading-tight text-3xl">{current.name}</h2>
-            </div>
-            <div className={cn("h-12 w-12 rounded-2xl flex items-center justify-center flex-shrink-0 ml-3 text-sea bg-sea/10")}>
-              <Dumbbell className="h-6 w-6" />
-            </div>
-          </div>
-
-          {/* Plan target + progressive overload hint */}
-          <div className="flex items-center gap-2 mt-2 flex-wrap">
-            <span className="text-xs bg-secondary text-foreground px-2.5 py-1 rounded-full font-medium">
-              {current.sets} sets × {current.reps_str} reps
-            </span>
-            {current.rest && (
-              <span className="text-xs bg-secondary text-muted-foreground px-2.5 py-1 rounded-full">
-                Rest {current.rest}
-              </span>
-            )}
-            {suggested.isProgression && progressionPrompted[exIdx] && (
-              <span className="text-xs bg-primary/10 text-primary px-2.5 py-1 rounded-full flex items-center gap-1 font-medium">
-                <TrendingUp className="h-3 w-3" />Last: {suggested.weight} kg
-              </span>
-            )}
-          </div>
-
-          {suggested.setLogs?.length > 0 && (
-            <p className="text-xs text-muted-foreground mt-2">
-              Last time: <span className="text-foreground font-medium">{suggested.setLogs.map(s => `${s.weight_kg} kg × ${s.reps}`).join(", ")}</span>
+      <div className="flex-1 overflow-y-auto rounded-t-[28px] bg-background text-foreground">
+        <div className="mx-auto max-w-lg space-y-3 px-5 py-5">
+          {last.setLogs?.length > 0 && (
+            <p className="px-1 text-[15px] text-muted-foreground">
+              Last time: <span className="font-semibold text-foreground">{last.setLogs.map((s) => (s.weight_kg > 0 ? `${s.weight_kg} × ${s.reps}` : s.reps)).join(", ")}</span>. Beat it.
             </p>
           )}
 
-          {current.notes && (
-            <p className="text-xs text-muted-foreground italic mt-1.5">{current.notes}</p>
-          )}
-        </div>
-
-        {/* Progression prompt */}
-        {showProgressionPrompt && (
-          <div className="bg-card border border-primary/30 rounded-2xl p-4 mb-4">
-            <div className="flex items-center gap-2 mb-3">
-              <TrendingUp className="h-4 w-4 text-primary flex-shrink-0" />
-              <p className="text-sm font-medium">You completed all sets last time at <span className="text-primary font-bold">{suggested.weight} kg</span>. Increase to <span className="text-primary font-bold">{suggested.weight + 2.5} kg</span>?</p>
-            </div>
-            <div className="flex gap-2">
-              <Button size="sm" className="flex-1 rounded-xl font-heading h-9" onClick={() => applyProgression(true)}>
-                +2.5 kg — Let's go
-              </Button>
-              <Button size="sm" variant="outline" className="flex-1 rounded-xl font-heading h-9" onClick={() => applyProgression(false)}>
-                Keep {suggested.weight} kg
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {/* Rest timer overlay */}
-        {resting && (
-          <div className="bg-card border border-border rounded-2xl mb-4">
-            <RestTimer seconds={restSeconds} onDone={() => setResting(false)} />
-          </div>
-        )}
-
-        {/* Sets */}
-        <div className="space-y-2.5 mb-4">
-          <div className="grid grid-cols-[2rem_1fr_1fr_2rem] gap-2 px-1 mb-1">
-            <span className="text-[10px] text-muted-foreground text-center">Set</span>
-            <span className="text-[10px] text-muted-foreground text-center">Weight (kg)</span>
-            <span className="text-[10px] text-muted-foreground text-center">Reps</span>
-            <span />
-          </div>
-
-          {sets.map((set, i) => {
-            const isActive = !set.done && sets.slice(0, i).every(s => s.done);
-            const isPast = set.done;
-            return (
-              <div key={i}
-                className={cn(
-                  "grid grid-cols-[2rem_1fr_1fr_2rem] gap-2 items-center p-2 rounded-xl transition-all duration-200",
-                  isPast ? "bg-primary/8 opacity-70" : isActive ? "bg-card border border-primary/40 shadow-sm" : "bg-secondary/50 opacity-50"
-                )}>
-                <span className={cn("text-sm font-bold text-center font-heading",
-                  isPast ? "text-primary" : "text-muted-foreground")}>
-                  {i + 1}
-                </span>
-                {/* Weight input */}
-                <div className="flex items-center gap-1">
-                  <button onClick={() => updateSet(i, "weight", Math.max(0, Math.round(((set.weight || 0) - 2.5) * 10) / 10))}
-                    className="h-7 w-7 rounded-lg bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground flex-shrink-0"
-                    disabled={isPast}>
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  </button>
-                  <Input
-                    type="number"
-                    value={set.weight || ""}
-                    onChange={e => updateSet(i, "weight", parseFloat(e.target.value) || 0)}
-                    disabled={isPast}
-                    className="h-8 text-center text-sm font-heading font-semibold bg-secondary border-0 px-1"
-                    placeholder="0"
-                  />
-                  <button onClick={() => updateSet(i, "weight", Math.round(((set.weight || 0) + 2.5) * 10) / 10)}
-                    className="h-7 w-7 rounded-lg bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground flex-shrink-0"
-                    disabled={isPast}>
-                    <ChevronUp className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-                {/* Reps input */}
-                <div className="flex items-center gap-1">
-                  <button onClick={() => updateSet(i, "reps", Math.max(1, (set.reps || 0) - 1))}
-                    className="h-7 w-7 rounded-lg bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground flex-shrink-0"
-                    disabled={isPast}>
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  </button>
-                  <Input
-                    type="number"
-                    value={set.reps || ""}
-                    onChange={e => updateSet(i, "reps", parseInt(e.target.value) || 0)}
-                    disabled={isPast}
-                    className="h-8 text-center text-sm font-heading font-semibold bg-secondary border-0 px-1"
-                    placeholder="0"
-                  />
-                  <button onClick={() => updateSet(i, "reps", (set.reps || 0) + 1)}
-                    className="h-7 w-7 rounded-lg bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground flex-shrink-0"
-                    disabled={isPast}>
-                    <ChevronUp className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-                {/* Done button */}
-                <button
-                  onClick={() => toggleSetDone(i)}
-                  disabled={!isActive && !isPast}
-                  className={cn(
-                    "h-8 w-8 rounded-xl flex items-center justify-center transition-all duration-200",
-                    isPast ? "bg-primary text-primary-foreground" :
-                    isActive ? "bg-secondary border-2 border-primary text-primary hover:bg-primary hover:text-primary-foreground" :
-                    "bg-secondary text-muted-foreground opacity-40"
-                  )}>
-                  {isPast ? <Check className="h-4 w-4" /> : <Check className="h-4 w-4" />}
-                </button>
+          {showProgression && (
+            <div className="rounded-3xl bg-sun p-4 text-char">
+              <p className="flex items-start gap-2 text-[15px] font-semibold"><ArrowUp className="mt-0.5 h-5 w-5 flex-shrink-0" />You finished every set at {kg(last.weight)}. Go heavier?</p>
+              <div className="mt-3 flex gap-2">
+                <Button size="sm" className="flex-1 bg-char text-bone" onClick={() => answerProgression(true)}>Use {kg(last.weight + 2.5)}</Button>
+                <Button size="sm" className="flex-1 bg-char/10 text-char" onClick={() => answerProgression(false)}>Stay at {kg(last.weight)}</Button>
               </div>
-            );
-          })}
-        </div>
+            </div>
+          )}
 
-        {/* Progress bar for this exercise */}
-        <div className="mb-4">
-          <div className="flex justify-between text-xs text-muted-foreground mb-1.5">
-            <span>{completedSets} / {current.sets} sets done</span>
-            {completedSets === current.sets && <span className="text-primary font-medium">✓ All sets complete</span>}
-          </div>
-          <div className="h-1.5 bg-secondary rounded-full overflow-hidden">
-            <div className="h-full bg-primary rounded-full transition-all duration-500"
-              style={{ width: `${(completedSets / current.sets) * 100}%` }} />
+          <ol className="space-y-2" data-testid="sets">
+            {sets.map((set, i) => {
+              if (i === activeSet) return (
+                <li key={i} className="rounded-3xl bg-card p-5">
+                  <p className="mb-3 text-center text-[15px] font-bold">Set {i + 1} of {sets.length}</p>
+                  <div className="flex gap-5">
+                    <Stepper label="kg" value={set.weight} step={2.5} min={0} decimal onChange={(v) => updateActive("weight", v)} />
+                    <Stepper label="reps" value={set.reps} step={1} min={1} onChange={(v) => updateActive("reps", v)} />
+                  </div>
+                </li>
+              );
+              return (
+                <li key={i} className={cn("flex h-14 items-center gap-3 rounded-2xl px-4", set.done ? "bg-card" : "border-[1.5px] border-char/10")}>
+                  <span className={cn("flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold", set.done ? "bg-leaf text-bone" : "bg-secondary text-muted-foreground")}>
+                    {set.done ? <Check className="h-4 w-4" strokeWidth={3} /> : i + 1}
+                  </span>
+                  <span className={cn("flex-1 text-base font-semibold tabular-nums", !set.done && "text-muted-foreground")}>{set.weight > 0 ? `${kg(set.weight)} × ${set.reps}` : `${set.reps} reps`}</span>
+                  {set.done && <button onClick={() => undoSet(i)} className="-mr-2 h-11 px-2 text-sm font-semibold text-muted-foreground">Undo</button>}
+                </li>
+              );
+            })}
+          </ol>
+          <div className="flex justify-center gap-6">
+            <button onClick={addSet} className="h-11 text-sm font-semibold text-muted-foreground">Add a set</button>
+            {sets.length > 1 && !sets[sets.length - 1].done && <button onClick={removeSet} className="h-11 text-sm font-semibold text-muted-foreground">Remove a set</button>}
           </div>
         </div>
       </div>
 
-      {/* Bottom navigation */}
-      <div className="flex-shrink-0 px-4 pt-3 border-t border-border bg-background/95 backdrop-blur-xl" style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}>
-        <div className="flex gap-3">
-          <Button variant="outline" onClick={goPrev} disabled={exIdx === 0}
-            className="flex-1 rounded-2xl font-heading h-12">
-            <ChevronLeft className="h-5 w-5 mr-1" /> Prev
-          </Button>
-          {exIdx < exercises.length - 1 ? (
-            <Button onClick={goNext} className="flex-[2] rounded-2xl font-heading h-12 font-semibold">
-              Next <ChevronRight className="h-5 w-5 ml-1" />
-            </Button>
-          ) : (
-            <Button onClick={handleFinish} disabled={saveMutation.isPending}
-              className="flex-[2] rounded-2xl font-heading h-12 font-semibold bg-primary">
-              <Trophy className="h-4 w-4 mr-2" /> Finish Workout
-            </Button>
-          )}
+      <div className="flex-shrink-0 bg-background text-foreground">
+        <div className="mx-auto max-w-lg px-5 pt-2" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
+          {rest && <RestBar key={exIdx} {...rest} onDone={() => setRest(null)} onAdd={() => setRest((r) => ({ until: r.until + 15000, total: r.total + 15 }))} />}
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" size="icon" className="h-14 w-14" aria-label="Previous exercise" disabled={exIdx === 0} onClick={() => goTo(exIdx - 1)}><ChevronLeft /></Button>
+            {activeSet >= 0
+              ? <Button size="lg" className="flex-1" onClick={finishSet}><Check strokeWidth={3} />Set {activeSet + 1} done</Button>
+              : isLast
+                ? <Button size="lg" className="flex-1" disabled={saveMutation.isPending} onClick={handleFinish}>Finish workout</Button>
+                : <Button size="lg" className="min-w-0 flex-1" onClick={() => goTo(exIdx + 1)}><span className="truncate">Next: {exercises[exIdx + 1].name}</span></Button>}
+            <Button variant="secondary" size="icon" className="h-14 w-14" aria-label="Next exercise" disabled={isLast} onClick={() => goTo(exIdx + 1)}><ChevronRight /></Button>
+          </div>
         </div>
-        <p className="text-center text-[10px] text-muted-foreground mt-2">Swipe left/right to switch exercises</p>
       </div>
     </div>
   );

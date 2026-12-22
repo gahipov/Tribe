@@ -1,5 +1,5 @@
 import { useUpload } from "@/lib/uploadContext";
-import { Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { AlertCircle, Check, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export default function UploadBanner() {
@@ -11,34 +11,14 @@ export default function UploadBanner() {
   const isSuccess = status === "success";
   const isError = status === "error";
 
+  const Icon = isUploading ? Loader2 : isSuccess ? Check : AlertCircle;
   return (
-    <div
-      className={cn(
-        "flex items-center gap-3 px-4 py-2.5 text-sm font-medium transition-colors",
-        isSuccess && "bg-primary/20 text-primary",
-        isError && "bg-destructive/20 text-destructive cursor-pointer",
-        isUploading && "bg-card border-t border-border text-foreground"
-      )}
-      onClick={isError ? retry : undefined}
-    >
-      {isUploading && <Loader2 className="h-4 w-4 animate-spin flex-shrink-0 text-primary" />}
-      {isSuccess && <CheckCircle2 className="h-4 w-4 flex-shrink-0" />}
-      {isError && <AlertCircle className="h-4 w-4 flex-shrink-0" />}
-
-      <span className="flex-1">
-        {isUploading && `Posting to your tribe… ${progress}%`}
-        {isSuccess && "Posted! ✓"}
-        {isError && "Upload failed. Tap to retry."}
-      </span>
-
-      {isUploading && (
-        <div className="w-24 h-1.5 bg-secondary rounded-full overflow-hidden">
-          <div
-            className="h-full bg-primary rounded-full transition-all duration-300"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
-      )}
+    <div role="status" className={cn("relative flex-shrink-0 overflow-hidden text-bone", isError ? "bg-primary" : "bg-char")}>
+      {isUploading && <div className="absolute inset-y-0 left-0 bg-white/15 transition-[width] duration-300" style={{ width: `${progress}%` }} />}
+      <button disabled={!isError} onClick={retry} className="relative flex h-12 w-full items-center gap-3 px-5 text-left text-[15px] font-semibold">
+        <Icon className={cn("h-5 w-5", isUploading && "animate-spin", isSuccess && "text-sun")} />
+        {isUploading ? `Posting, ${progress}%` : isSuccess ? "Posted" : "Upload didn't finish. Tap to try again."}
+      </button>
     </div>
   );
 }

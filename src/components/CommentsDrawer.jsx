@@ -1,10 +1,13 @@
-// src/components/CommentsDrawer.jsx
 import { useState } from "react";
 import { supabase } from "@/api/supabaseClient";
 import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { X, Send, Loader2, MessageCircle } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Send, MessageCircle } from "lucide-react";
+import moment from "moment";
+import { Avatar, EmptyState, Loading } from "@/components/Screen";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 
 export default function CommentsDrawer({ post, open, onClose }) {
@@ -32,7 +35,7 @@ export default function CommentsDrawer({ post, open, onClose }) {
       const { error } = await supabase.from("comments").insert({
         post_id: post.id,
         user_id: user.id,
-        author_name: user.full_name || user.email,
+        author_name: user.full_name || "Tribe member",
         author_image: user.profile_image || "",
         content,
       });
@@ -44,7 +47,7 @@ export default function CommentsDrawer({ post, open, onClose }) {
       const optimistic = {
         id: "temp-" + Date.now(),
         post_id: post.id,
-        author_name: user.full_name || user.email,
+        author_name: user.full_name || "Tribe member",
         author_image: user.profile_image || "",
         content,
         created_at: new Date().toISOString(),
@@ -59,7 +62,7 @@ export default function CommentsDrawer({ post, open, onClose }) {
       if (context?.previous) {
         queryClient.setQueryData(["comments", post.id], context.previous);
       }
-      toast.error("Failed to post comment");
+      toast.error("Couldn't post that comment. Try again.");
     },
     onSuccess: () => {
       setText("");
@@ -81,93 +84,31 @@ export default function CommentsDrawer({ post, open, onClose }) {
   };
 
   return (
-    <>
-      <div
-        className={cn(
-          "fixed inset-0 z-[59] bg-black/50 transition-opacity duration-300",
-          open ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
-        )}
-        onClick={onClose}
-      />
-      <div
-        className={cn(
-          "fixed top-0 right-0 bottom-0 z-[60] w-80 bg-card border-l border-border flex flex-col transition-transform duration-300 ease-out",
-          open ? "translate-x-0" : "translate-x-full"
-        )}
-        onClick={e => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border flex-shrink-0">
-          <span className="font-heading font-semibold text-sm">Comments</span>
-          <button
-            onClick={onClose}
-            className="text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {isLoading ? (
-            <div className="flex justify-center py-8">
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-            </div>
-          ) : comments.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-center">
-              <MessageCircle className="h-8 w-8 text-muted-foreground/30 mb-2" />
-              <p className="text-sm text-muted-foreground">Be the first to comment</p>
-            </div>
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="h-[80dvh] overflow-hidden">
+        <DialogHeader><DialogTitle>Comments</DialogTitle></DialogHeader>
+        <div className="-mx-5 min-h-0 flex-1 !shrink overflow-y-auto px-5">
+          {isLoading ? <Loading /> : comments.length === 0 ? (
+            <EmptyState icon={MessageCircle} title="No comments yet" text="Say something good." />
           ) : (
-            comments.map((c) => (
-              <div key={c.id} className="flex gap-3">
-                <div className="h-8 w-8 rounded-full bg-secondary flex-shrink-0 overflow-hidden">
-                  {c.author_image ? (
-                    <img src={c.author_image} alt="" className="w-full h-full object-cover" />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-xs font-bold text-muted-foreground">
-                      {(c.author_name || "?")[0].toUpperCase()}
-                    </div>
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-heading font-semibold text-foreground">
-                    {c.author_name}
-                  </p>
-                  <p className="text-sm text-foreground/80 mt-0.5 break-words">
-                    {c.content}
-                  </p>
-                </div>
-              </div>
-            ))
+            <ul className="space-y-5">
+              {comments.map((c) => (
+                <li key={c.id} className="flex gap-3">
+                  <Avatar src={c.author_image} name={c.author_name} className="h-10 w-10" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13px] text-muted-foreground"><span className="font-bold text-foreground">{c.author_name}</span> · {moment(c.created_at).fromNow()}</p>
+                    <p className="mt-0.5 break-words text-base leading-snug">{c.content}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
-
-        <div className="p-3 border-t border-border flex items-center gap-2 flex-shrink-0">
-          <div className="h-8 w-8 rounded-full bg-secondary flex-shrink-0 overflow-hidden">
-            {user?.profile_image ? (
-              <img src={user.profile_image} alt="" className="w-full h-full object-cover" />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-xs font-bold text-muted-foreground">
-                {(user?.full_name || user?.email || "?")[0].toUpperCase()}
-              </div>
-            )}
-          </div>
-          <input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
-            placeholder="Add a comment..."
-            className="flex-1 bg-secondary rounded-full px-3 py-1.5 text-sm outline-none placeholder:text-muted-foreground"
-          />
-          <button
-            type="button"
-            onClick={handleSubmit}
-            disabled={!text.trim()}
-            className="text-primary disabled:text-muted-foreground transition-colors"
-          >
-            <Send className="h-4 w-4" />
-          </button>
+        <div className="flex items-center gap-2">
+          <Input aria-label="Add a comment" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && handleSubmit()} placeholder="Add a comment" className="rounded-full" />
+          <Button size="icon" aria-label="Send" className="h-[52px] w-[52px] flex-shrink-0" onClick={handleSubmit} disabled={!text.trim()}><Send /></Button>
         </div>
-      </div>
-    </>
+      </DialogContent>
+    </Dialog>
   );
 }

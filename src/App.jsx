@@ -7,6 +7,9 @@ import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import Onboarding from '@/components/Onboarding';
+import SunScene from '@/components/SunScene';
+import { TribeLogo } from '@/components/TribeLogo';
+import { Button } from '@/components/ui/button';
 import TourOverlay from "@/components/TourOverlay";
 import { useEffect, Component, useState } from 'react';
 import Login from './pages/Login';
@@ -14,11 +17,30 @@ import Register from './pages/Register';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import Layout from './components/Layout';
-import Feed from './pages/Feed';
+import Today from './pages/Today';
 import Workouts from './pages/Workouts';
 import Nutrition from './pages/Nutrition';
-import Discover from './pages/Discover';
+import Tribe from './pages/Tribe';
 import Profile from './pages/Profile';
+
+// Full-screen message, or the plain sunrise while the app starts
+function Splash({ title, text, action, onAction }) {
+  return (
+    <div className="fixed inset-0 flex flex-col bg-sea text-bone">
+      <div className="relative h-[60dvh] flex-shrink-0 overflow-hidden bg-primary">
+        <SunScene progress={0.35} sunX={195} className="absolute inset-0" />
+        <TribeLogo className="absolute inset-x-0 top-[22%] justify-center text-[72px]" dotClassName="bg-sun" />
+      </div>
+      {title && (
+        <div className="mx-auto max-w-sm px-6 pt-4 text-center">
+          <h1 className="font-display text-[32px] uppercase leading-tight">{title}</h1>
+          <p className="mt-1.5 text-base text-bone/80">{text}</p>
+          <Button variant="sun" size="lg" className="mt-6" onClick={onAction}>{action}</Button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 class ErrorBoundary extends Component {
   constructor(props) { super(props); this.state = { hasError: false }; }
@@ -26,25 +48,14 @@ class ErrorBoundary extends Component {
   componentDidCatch(error, info) { console.error('App error:', error, info); }
   render() {
     if (this.state.hasError) {
-      return (
-        <div className="fixed inset-0 flex flex-col items-center justify-center p-8 bg-background text-center gap-4">
-          <p className="font-heading font-bold text-lg">Something went wrong</p>
-          <p className="text-sm text-muted-foreground">The app hit an unexpected error.</p>
-          <button
-            onClick={() => { this.setState({ hasError: false }); window.location.reload(); }}
-            className="px-6 py-2.5 rounded-2xl bg-primary text-primary-foreground font-heading font-semibold text-sm"
-          >
-            Reload
-          </button>
-        </div>
-      );
+      return <Splash title="Something broke" text="Your saved workouts and meals are safe." action="Reload the app" onAction={() => window.location.reload()} />;
     }
     return this.props.children;
   }
 }
 
 const AuthenticatedApp = () => {
-  const { isLoadingAuth, authChecked, isAuthenticated, onboardingDone } = useAuth();
+  const { isLoadingAuth, authChecked, isAuthenticated, onboardingDone, profileStatus } = useAuth();
   const [showTour, setShowTour] = useState(false);
 
   useEffect(() => {
@@ -53,15 +64,13 @@ const AuthenticatedApp = () => {
     }
   }, [onboardingDone]);
 
-  if (isLoadingAuth || !authChecked) {
-    return (
-      <div className="fixed inset-0 flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-border border-t-primary rounded-full animate-spin"></div>
-      </div>
-    );
+  if (isLoadingAuth || !authChecked) return <Splash />;
+  if (isAuthenticated && profileStatus === "loading") return <Splash />;
+  if (isAuthenticated && profileStatus === "error") {
+    return <Splash title="Can't connect" text="Check your internet and try again." action="Try again" onAction={() => window.location.reload()} />;
   }
 
-  if (isAuthenticated && onboardingDone === false) {
+  if (isAuthenticated && !onboardingDone) {
     return <Onboarding onDone={() => window.location.reload()} />;
   }
 
@@ -74,10 +83,11 @@ const AuthenticatedApp = () => {
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
           <Route element={<Layout />}>
-            <Route path="/" element={<Feed />} />
+            <Route path="/" element={<Today />} />
             <Route path="/workouts" element={<Workouts />} />
             <Route path="/nutrition" element={<Nutrition />} />
-            <Route path="/discover" element={<Discover />} />
+            <Route path="/tribe" element={<Tribe />} />
+            <Route path="/discover" element={<Navigate to="/tribe" replace />} />
             <Route path="/profile" element={<Profile />} />
           </Route>
         </Route>
@@ -101,7 +111,7 @@ function App() {
             <ErrorBoundary>
               <UploadProvider>
                 <AuthenticatedApp />
-                <Toaster position="top-center" richColors />
+                <Toaster />
               </UploadProvider>
             </ErrorBoundary>
           </Router>

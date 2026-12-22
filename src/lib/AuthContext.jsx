@@ -7,6 +7,7 @@ const AuthContext = createContext();
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
+  const [profileStatus, setProfileStatus] = useState('loading'); // loading, ready or error
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
   const [isLoadingPublicSettings, setIsLoadingPublicSettings] = useState(false);
@@ -36,6 +37,7 @@ export const AuthProvider = ({ children }) => {
       } else {
         setUser(null);
         setProfile(null);
+        setProfileStatus('loading');
         setIsAuthenticated(false);
       }
       setIsLoadingAuth(false);
@@ -46,8 +48,12 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const fetchProfile = async (userId) => {
-    const { data } = await supabase.from('profiles').select('*').eq('id', userId).single();
+    const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).single();
     if (data) setProfile(data);
+    // PGRST116 means no profile yet: a new account, which goes on to onboarding.
+    // A failed refresh never replaces a profile that already loaded.
+    if (data || error?.code === 'PGRST116') setProfileStatus('ready');
+    else setProfileStatus((status) => (status === 'ready' ? status : 'error'));
     await initRevenueCat(userId);
     const rcPremium = await getIsPremium();
     setIsPremium(rcPremium || !!data?.is_premium);
@@ -131,6 +137,7 @@ export const AuthProvider = ({ children }) => {
       user: mergedUser,
       isPremium,
       onboardingDone,
+      profileStatus,
       isAuthenticated,
       isLoadingAuth,
       isLoadingPublicSettings,

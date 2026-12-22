@@ -16,6 +16,8 @@ module.exports = {
   			sun: '#ffd23f',
   			honey: '#8a6d00',
   			sea: '#1f4e5f',
+  			deep: '#173c49',
+  			coral: '#e4572e',
   			leaf: '#1e7a46',
   			embers: '#7a2a1e',
   			background: 'hsl(var(--background))',
@@ -60,7 +62,6 @@ module.exports = {
   			}
   		},
   		fontFamily: {
-  			heading: ['var(--font-heading)'],
   			body: ['var(--font-body)'],
   			display: ['var(--font-display)'],
   			mono: ['var(--font-mono)']

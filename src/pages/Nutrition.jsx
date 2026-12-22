@@ -1,38 +1,34 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Beef, Plus } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/api/supabaseClient";
 import { useAuth } from "@/lib/AuthContext";
-import { useState } from "react";
+import { useMeals } from "@/hooks/useTribeData";
+import { DEFAULT_PROTEIN_GOAL, QUICK_FOODS, isRealFood, localDate, sumProtein } from "@/lib/nutrition";
 import { Button } from "@/components/ui/button";
-import { Plus, Loader2, UtensilsCrossed, TrendingUp, Calendar } from "lucide-react";
-import MealCard from "../components/MealCard";
-import LogMealDialog from "../components/LogMealDialog";
-import NutritionHistory from "../components/NutritionHistory";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { toast } from "sonner";
-import { PageTitle } from "@/components/TribeLogo";
-import { cn } from "@/lib/utils";
-import { DEFAULT_PROTEIN_GOAL, isRealFood, localDate, sumProtein } from "@/lib/nutrition";
+import { Card, Confirm, EmptyState, Loading, Screen, ScreenHeader, Section, Segments } from "@/components/Screen";
+import MealRow from "@/components/MealRow";
+import LogMealDialog from "@/components/LogMealDialog";
+import NutritionHistory from "@/components/NutritionHistory";
 
-const TABS = [
-  { id: "today", label: "Today", icon: Calendar },
-  { id: "history", label: "Trends", icon: TrendingUp },
-];
+const TABS = [{ id: "today", label: "Today" }, { id: "history", label: "Trends" }];
 
-function ProteinRing({ value, goal }) {
-  const r = 52;
-  const circ = 2 * Math.PI * r;
-  const pct = Math.min(1, value / goal);
+// Half a sun's path: it climbs over the horizon as protein comes in
+function ProteinArc({ value, goal }) {
+  const share = Math.min(1, value / goal);
+  const length = Math.PI * 120;
+  const angle = Math.PI * (1 - share);
   return (
-    <div className="relative h-36 w-36 flex-shrink-0">
-      <svg className="absolute inset-0 -rotate-90" viewBox="0 0 120 120" aria-hidden="true">
-        <circle cx="60" cy="60" r={r} fill="none" stroke="hsl(var(--secondary))" strokeWidth="10" />
-        <circle cx="60" cy="60" r={r} fill="none" stroke="hsl(var(--primary))" strokeWidth="10"
-          strokeDasharray={circ} strokeDashoffset={circ * (1 - pct)}
-          strokeLinecap={pct > 0 ? "round" : "butt"} className="transition-all duration-700" />
+    <div className="relative mx-auto max-w-[300px]">
+      <svg viewBox="0 0 280 156" role="img" aria-label={`${value} of ${goal} grams of protein`} className="block w-full">
+        <path d="M20 140a120 120 0 0 1 240 0" fill="none" stroke="#fff" strokeOpacity="0.14" strokeWidth="16" strokeLinecap="round" />
+        {share > 0 && <path d="M20 140a120 120 0 0 1 240 0" fill="none" stroke="#ffd23f" strokeWidth="16" strokeLinecap="round" strokeDasharray={length} strokeDashoffset={length * (1 - share)} className="transition-all duration-700" />}
+        <circle cx={140 + 120 * Math.cos(angle)} cy={140 - 120 * Math.sin(angle)} r="14" fill="#ffd23f" stroke="#7a2a1e" strokeWidth="4" className="transition-all duration-700" />
       </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-3xl font-heading font-bold tabular-nums">{value}g</span>
-        <span className="text-[11px] text-muted-foreground">of {goal}g protein</span>
+      <div className="absolute inset-x-0 bottom-0 text-center">
+        <p className="font-display text-[64px] leading-none tabular-nums">{value}</p>
+        <p className="mt-1.5 text-[15px] font-medium text-bone/80">of {goal} g protein</p>
       </div>
     </div>
   );
@@ -40,109 +36,86 @@ function ProteinRing({ value, goal }) {
 
 export default function Nutrition() {
   const [tab, setTab] = useState("today");
-  const [formOpen, setFormOpen] = useState(false);
-  const [editMeal, setEditMeal] = useState(null);
+  const [sheet, setSheet] = useState({ open: false }); // { open, meal, food }
   const [deleteTarget, setDeleteTarget] = useState(null);
   const queryClient = useQueryClient();
   const { user } = useAuth();
-
-  const { data: meals = [], isLoading } = useQuery({
-    queryKey: ["meals"],
-    queryFn: async () => {
-      const { data } = await supabase.from("meals").select("*").eq("user_id", user.id).order("date", { ascending: false }).limit(200);
-      return data || [];
-    },
-    enabled: !!user,
-  });
+  const { data: meals = [], isLoading } = useMeals();
 
   const deleteMutation = useMutation({
     mutationFn: async (id) => {
       const { error } = await supabase.from("meals").delete().eq("id", id);
       if (error) throw error;
     },
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["meals"] }); toast.success("Meal deleted"); setDeleteTarget(null); },
-    onError: () => toast.error("Couldn't delete that meal"),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["meals"] }); toast.success("Meal deleted"); },
+    onError: () => toast.error("Couldn't delete that meal. Try again."),
+    onSettled: () => setDeleteTarget(null),
   });
 
-  const today = localDate();
-  const todayMeals = meals.filter(m => m.date === today);
+  const todayMeals = meals.filter((m) => m.date === localDate());
   const protein = sumProtein(todayMeals);
   const goal = user?.protein_goal || DEFAULT_PROTEIN_GOAL;
   const left = goal - protein;
-  const rated = todayMeals.filter(m => isRealFood(m) !== null);
-  const real = rated.filter(m => isRealFood(m)).length;
-
-  const openLog = (meal = null) => { setEditMeal(meal); setFormOpen(true); };
+  const rated = todayMeals.filter((m) => isRealFood(m) !== null);
+  const real = rated.filter(isRealFood).length;
+  const log = (options = {}) => setSheet({ open: true, ...options });
 
   return (
-    <div className="max-w-lg mx-auto">
-      <div className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl px-4 py-4 border-b border-border">
-        <div className="flex items-center justify-between mb-3">
-          <PageTitle>Nutrition</PageTitle>
-          <Button size="sm" onClick={() => openLog()} className="rounded-full font-heading"><Plus className="h-4 w-4 mr-1" /> Log</Button>
-        </div>
-        <div className="flex gap-1 bg-secondary rounded-xl p-1">
-          {TABS.map(({ id, label, icon: Icon }) => (
-            <button key={id} onClick={() => setTab(id)}
-              className={cn("flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-sm font-heading font-medium transition-colors",
-                tab === id ? "bg-primary text-primary-foreground" : "text-muted-foreground")}>
-              <Icon className="h-3.5 w-3.5" />{label}
-            </button>
-          ))}
-        </div>
-      </div>
+    <Screen>
+      <ScreenHeader title="Eat"><Button size="sm" onClick={() => log()}><Plus />Log meal</Button></ScreenHeader>
+      <Segments items={TABS} value={tab} onChange={setTab} />
 
       {tab === "today" && (
         <>
-          <div className="mx-4 mt-4 bg-card rounded-2xl border border-border p-5 flex items-center gap-5">
-            <ProteinRing value={protein} goal={goal} />
-            <div className="min-w-0 space-y-4">
+          <div className="rounded-[28px] bg-embers px-5 pb-5 pt-6 text-bone">
+            <ProteinArc value={protein} goal={goal} />
+            <div className="mt-6 grid grid-cols-2 divide-x divide-white/15 border-t border-white/15 pt-4 text-center">
               <div>
-                <p className="font-heading font-bold text-lg leading-tight">{left > 0 ? `${left}g to go` : "Protein done"}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">{left > 0 ? "Build your next meal around it." : "You hit your target today."}</p>
+                <p className="text-xl font-bold tabular-nums">{left > 0 ? `${left} g to go` : "Target hit"}</p>
+                <p className="text-sm text-bone/75">{left > 0 ? "Eat more protein" : "Nice work"}</p>
               </div>
               <div>
-                <p className="font-heading font-bold text-lg leading-tight">{rated.length ? `${real} of ${rated.length}` : "0"}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">real food meals</p>
+                <p className="text-xl font-bold tabular-nums">{rated.length ? `${real} of ${rated.length}` : "None yet"}</p>
+                <p className="text-sm text-bone/75">real food meals</p>
               </div>
             </div>
           </div>
-          <div className="p-4 space-y-3">
-            {isLoading ? (
-              <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
-            ) : todayMeals.length === 0 ? (
-              <div className="text-center py-14">
-                <UtensilsCrossed className="h-10 w-10 text-primary/50 mx-auto mb-4" />
-                <h3 className="font-heading font-semibold text-lg">Nothing logged today</h3>
-                <p className="text-sm text-muted-foreground mt-1">No calorie counting. Just protein and real food.</p>
-                <Button onClick={() => openLog()} className="mt-4 rounded-full font-heading" size="sm"><Plus className="h-4 w-4 mr-1" />Log your first meal</Button>
-              </div>
-            ) : todayMeals.map(m => <MealCard key={m.id} meal={m} onEdit={openLog} onDelete={setDeleteTarget} />)}
-          </div>
+
+          <Section title="Quick add">
+            <div className="-mx-5 flex snap-x gap-2 overflow-x-auto px-5">
+              {QUICK_FOODS.map((f) => (
+                <button key={f.name} onClick={() => log({ food: f })} className="flex-shrink-0 snap-start scroll-ml-5 rounded-2xl bg-card px-4 py-3 text-left transition active:scale-95">
+                  <span className="block text-[15px] font-bold">{f.name}</span>
+                  <span className="block text-[13px] tabular-nums text-muted-foreground">{f.portion} · {f.protein} g</span>
+                </button>
+              ))}
+            </div>
+          </Section>
+
+          <Section title="Today's meals">
+            {isLoading ? <Loading /> : todayMeals.length === 0 ? (
+              <EmptyState icon={Beef} title="Nothing logged today" text="No calorie counting. Just protein and real food.">
+                <Button onClick={() => log()}><Plus />Log your first meal</Button>
+              </EmptyState>
+            ) : (
+              <Card className="divide-y divide-char/10">
+                {todayMeals.map((m) => <MealRow key={m.id} meal={m} onOpen={() => log({ meal: m })} />)}
+              </Card>
+            )}
+          </Section>
         </>
       )}
 
-      {tab === "history" && (
-        <div className="p-4">
-          {meals.length === 0 ? (
-            <div className="text-center py-20"><TrendingUp className="h-10 w-10 text-primary/50 mx-auto mb-3" /><p className="text-sm text-muted-foreground">Log meals to see your trends</p></div>
-          ) : <NutritionHistory meals={meals} proteinGoal={goal} />}
-        </div>
-      )}
+      {tab === "history" && (isLoading ? <Loading /> : <NutritionHistory meals={meals} proteinGoal={goal} />)}
 
-      <LogMealDialog open={formOpen} onOpenChange={setFormOpen} editMeal={editMeal} />
-      <AlertDialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
-        <AlertDialogContent className="bg-card border-border">
-          <AlertDialogHeader>
-            <AlertDialogTitle className="font-heading">Delete meal?</AlertDialogTitle>
-            <AlertDialogDescription>This action can't be undone.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => deleteMutation.mutate(deleteTarget.id)} className="bg-destructive text-destructive-foreground">Delete</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+      <LogMealDialog
+        open={sheet.open}
+        onOpenChange={(open) => setSheet((s) => ({ ...s, open }))}
+        editMeal={sheet.meal}
+        startWith={sheet.food}
+        onDelete={(meal) => { setSheet((s) => ({ ...s, open: false })); setDeleteTarget(meal); }}
+      />
+      <Confirm open={!!deleteTarget} onClose={() => setDeleteTarget(null)} title="Delete this meal?" text="You can't undo this." onConfirm={() => deleteMutation.mutate(deleteTarget.id)} />
+    </Screen>
   );
 }

@@ -1,20 +1,13 @@
 import { useMemo, useState } from "react";
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine } from "recharts";
+import { BarChart, Bar, Cell, LabelList, XAxis, YAxis, ResponsiveContainer, ReferenceLine } from "recharts";
 import moment from "moment";
-import { cn } from "@/lib/utils";
+import { TrendingUp } from "lucide-react";
+import { Card, EmptyState, Section, Segments } from "@/components/Screen";
 import { isRealFood, sumProtein } from "@/lib/nutrition";
 
-const AXIS = { fill: "hsl(var(--muted-foreground))", fontSize: 11 };
+const AXIS = { fill: "hsl(var(--muted-foreground))", fontSize: 12 };
 
-function ChartTooltip({ active, payload, label }) {
-  if (!active || !payload?.length || payload[0].value == null) return null;
-  return (
-    <div className="bg-card border border-border rounded-xl p-3 text-xs">
-      <p className="font-heading font-semibold mb-1">{label}</p>
-      <p>{Math.round(payload[0].value)}g protein</p>
-    </div>
-  );
-}
+const VIEWS = [{ id: "weekly", label: "7 days" }, { id: "monthly", label: "4 weeks" }];
 
 export default function NutritionHistory({ meals, proteinGoal }) {
   const [view, setView] = useState("weekly");
@@ -39,44 +32,41 @@ export default function NutritionHistory({ meals, proteinGoal }) {
   const rated = logged.flatMap(d => d.meals).filter(m => isRealFood(m) !== null);
   const realPct = rated.length ? Math.round((rated.filter(isRealFood).length / rated.length) * 100) : null;
 
+  if (!meals.length) return <EmptyState icon={TrendingUp} title="Nothing to show yet" text="Log your meals and your week builds up here." />;
+
+  const data = view === "weekly" ? days : weeks;
   return (
-    <div className="space-y-5">
+    <>
       <div className="grid grid-cols-2 gap-3">
-        {[
-          { label: "Days on protein target", value: `${hits} of 7`, sub: `Target: ${proteinGoal}g` },
-          { label: "Real food", value: realPct === null ? "Not rated" : `${realPct}%`, sub: "Aim for 90% over the week" },
-        ].map(({ label, value, sub }) => (
-          <div key={label} className="bg-card rounded-2xl border border-border p-3">
-            <p className="font-heading font-bold text-xl text-primary">{value}</p>
-            <p className="text-xs font-medium mt-0.5">{label}</p>
-            <p className="text-[10px] text-muted-foreground">{sub}</p>
-          </div>
-        ))}
+        <div className="rounded-3xl bg-embers p-4 text-bone">
+          <p className="font-display text-[40px] leading-none tabular-nums text-sun">{hits}<span className="text-2xl text-bone/75"> of 7</span></p>
+          <p className="mt-2 text-[15px] font-bold leading-tight">days on target</p>
+          <p className="mt-0.5 text-[13px] text-bone/75">{proteinGoal} g of protein</p>
+        </div>
+        <div className="rounded-3xl bg-leaf p-4 text-bone">
+          <p className="font-display text-[40px] leading-none tabular-nums">{realPct === null ? "–" : `${realPct}%`}</p>
+          <p className="mt-2 text-[15px] font-bold leading-tight">real food</p>
+          <p className="mt-0.5 text-[13px] text-bone/80">Aim for 90% this week</p>
+        </div>
       </div>
 
-      <div className="flex gap-2 bg-secondary rounded-xl p-1 w-fit">
-        {[["weekly", "7 days"], ["monthly", "4 weeks"]].map(([id, label]) => (
-          <button key={id} onClick={() => setView(id)}
-            className={cn("px-4 py-1.5 rounded-lg text-sm font-heading font-medium transition-colors", view === id ? "bg-primary text-primary-foreground" : "text-muted-foreground")}>
-            {label}
-          </button>
-        ))}
-      </div>
-
-      <div className="bg-card rounded-2xl border border-border p-4">
-        <p className="text-sm font-heading font-semibold mb-3">{view === "weekly" ? "Protein per day (g)" : "Average protein per day (g)"}</p>
-        <ResponsiveContainer width="100%" height={200}>
-          <BarChart data={view === "weekly" ? days : weeks} barSize={20}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-            <XAxis dataKey="label" tick={AXIS} axisLine={false} tickLine={false} />
-            <YAxis tick={AXIS} axisLine={false} tickLine={false} width={35} domain={[0, max => Math.max(max, Math.ceil(proteinGoal * 1.1))]} />
-            <Tooltip content={<ChartTooltip />} cursor={{ fill: "hsl(var(--secondary))" }} />
-            <ReferenceLine y={proteinGoal} stroke="hsl(var(--foreground))" strokeDasharray="4 3" strokeOpacity={0.5}
-              label={{ value: "Target", position: "insideTopRight", fontSize: 10, fill: "hsl(var(--muted-foreground))" }} />
-            <Bar dataKey="Protein" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-    </div>
+      <Section title={view === "weekly" ? "Protein per day" : "Average protein per day"}>
+        <Card className="p-4">
+          <Segments items={VIEWS} value={view} onChange={setView} className="mb-4" />
+          <ResponsiveContainer width="100%" height={210}>
+            <BarChart data={data} margin={{ top: 20, right: 0, bottom: 0, left: 0 }}>
+              <XAxis dataKey="label" interval={0} tick={AXIS} axisLine={false} tickLine={false} />
+              <YAxis hide domain={[0, max => Math.max(max, proteinGoal * 1.1)]} />
+              <ReferenceLine y={proteinGoal} stroke="#16120f" strokeOpacity={0.35} strokeDasharray="4 4" />
+              <Bar dataKey="Protein" radius={8} barSize={view === "weekly" ? 28 : 44} isAnimationActive={false}>
+                {data.map((d, i) => <Cell key={i} fill={d.Protein >= proteinGoal ? "#b3261e" : "#b3261e73"} />)}
+                <LabelList dataKey="Protein" position="top" style={{ fontSize: 12, fontWeight: 700, fill: "#16120f" }} />
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+          <p className="mt-1 text-[13px] text-muted-foreground">Grams. Dashed line: your {proteinGoal} g target.</p>
+        </Card>
+      </Section>
+    </>
   );
 }

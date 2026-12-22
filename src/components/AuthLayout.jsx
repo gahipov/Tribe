@@ -1,31 +1,29 @@
-import { useEffect } from "react";
-import { Capacitor } from "@capacitor/core";
-import { StatusBar, Style } from "@capacitor/status-bar";
+import { useLightStatusBar } from "@/hooks/useStatusBar";
+import SunScene from "@/components/SunScene";
 import { TribeLogo } from "@/components/TribeLogo";
 
-export default function AuthLayout({ title, subtitle, footer, children }) {
-  // Light status bar text on the red background, dark text again once signed in
-  useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
-    StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
-    return () => { StatusBar.setStyle({ style: Style.Light }).catch(() => {}); };
-  }, []);
+export function FormError({ children }) {
+  return children ? <p role="alert" className="mb-4 rounded-2xl bg-primary/10 px-4 py-3 text-[15px] font-medium text-primary">{children}</p> : null;
+}
 
+// Sunrise on top, a sheet with the form below
+export default function AuthLayout({ title, subtitle, footer, children }) {
+  useLightStatusBar("#8f1c16");
   return (
-    <div
-      className="min-h-dvh flex items-center justify-center bg-primary px-4"
-      style={{ paddingTop: "max(1.5rem, env(safe-area-inset-top))", paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))" }}
-    >
-      <div className="w-full max-w-md">
-        <div className="text-center mb-6 text-primary-foreground">
-          <TribeLogo className="text-7xl" dotClassName="bg-sun" />
-          <p className="font-display text-xl mt-2">Locked in is more fun.</p>
+    <div className="flex min-h-dvh flex-col bg-sea">
+      <div className="relative min-h-[300px] flex-1 overflow-hidden bg-primary text-bone">
+        <SunScene progress={0} sunX={195} className="absolute inset-0" />
+        <div className="relative px-5 text-center" style={{ paddingTop: "calc(env(safe-area-inset-top) + 1.25rem)" }}>
+          <TribeLogo className="text-[72px]" dotClassName="bg-sun" />
+          <p className="mt-2 text-lg font-bold">Locked in is more fun.</p>
         </div>
-        <div className="bg-card rounded-2xl p-6">
-          <h1 className="font-display uppercase text-3xl leading-tight">{title}</h1>
-          {subtitle && <p className="text-sm text-muted-foreground mt-1">{subtitle}</p>}
+      </div>
+      <div className="relative -mt-7 rounded-t-[28px] bg-background px-5 pt-7" style={{ paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))" }}>
+        <div className="mx-auto max-w-md">
+          <h1 className="font-display text-[34px] uppercase leading-[1.1]">{title}</h1>
+          {subtitle && <p className="mt-1 text-base text-muted-foreground">{subtitle}</p>}
           <div className="mt-6">{children}</div>
-          {footer && <p className="text-center text-sm text-muted-foreground mt-6">{footer}</p>}
+          {footer && <p className="mt-5 text-center text-[15px] text-muted-foreground">{footer}</p>}
         </div>
       </div>
     </div>

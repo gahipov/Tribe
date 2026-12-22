@@ -3,15 +3,15 @@ import { useAuth } from "@/lib/AuthContext";
 import { useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { ChevronRight, Check } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import { useLightStatusBar } from "@/hooks/useStatusBar";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import SunScene from "@/components/SunScene";
 import { TribeLogo } from "@/components/TribeLogo";
 import { proteinTarget } from "@/lib/nutrition";
 
-const INTERESTS = ["Powerlifting","Bodybuilding","CrossFit","Running","Calisthenics","HIIT","Yoga","Swimming","Cycling","Basketball"];
-
-const TOTAL_STEPS = 3;
+const INTERESTS = ["Lifting", "Surfing", "Hiking", "Running", "Walking", "Skating", "Calisthenics", "Swimming", "Cycling", "Martial arts", "Basketball", "Yoga"];
 
 export default function Onboarding({ onDone }) {
   const { user, updateProfile } = useAuth();
@@ -27,6 +27,8 @@ export default function Onboarding({ onDone }) {
   const [interests, setInterests]     = useState([]);
   const [saving, setSaving]           = useState(false);
 
+  useLightStatusBar("#8f1c16");
+
   const toggleInterest = (i) => setInterests(prev =>
     prev.includes(i) ? prev.filter(x => x !== i) : [...prev, i]
   );
@@ -37,7 +39,7 @@ export default function Onboarding({ onDone }) {
   const finish = async () => {
     setSaving(true);
     const { error } = (await updateProfile({
-      full_name: name.trim() || user?.email,
+      full_name: name.trim(),
       weight_kg: weightKg,
       fitness_interests: interests,
       protein_goal: proteinTarget(weightKg),
@@ -49,86 +51,73 @@ export default function Onboarding({ onDone }) {
       return;
     }
     queryClient.invalidateQueries({ queryKey: ["profile"] });
-    toast.success(`Welcome to Tribe, ${name || "athlete"}! 🔥`);
+    toast.success(`Welcome to the Tribe, ${name.trim().split(" ")[0]}`);
     setSaving(false);
     onDone();
   };
 
   const steps = [
-    // ── 0: Name ──
-    <div key="name" className="space-y-6">
-      <div className="text-center">
-        <h2 className="font-display uppercase leading-tight text-3xl">Welcome to Tribe</h2>
-        <p className="text-muted-foreground text-sm mt-1">Locked in is more fun.</p>
-      </div>
-      <div>
-        <p className="text-sm font-medium mb-2">What should we call you?</p>
-        <Input value={name} onChange={e => setName(e.target.value)} placeholder="Your name"
-          className="bg-secondary border-border text-lg h-12" autoFocus />
-      </div>
-      <Button onClick={() => setStep(1)} className="w-full h-12 font-heading font-bold rounded-2xl">
-        Let's Go <ChevronRight className="h-4 w-4 ml-1" />
-      </Button>
-    </div>,
-
-    // ── 1: Protein target ──
-    <div key="protein" className="space-y-5">
-      <div>
-        <h2 className="font-display uppercase leading-tight text-3xl">One number to hit</h2>
-        <p className="text-sm text-muted-foreground mt-1">No calorie counting. Eat real food and hit your protein.</p>
-      </div>
-      <div>
-        <label htmlFor="weight" className="text-sm font-medium mb-2 block">What do you weigh?</label>
-        <div className="relative">
-          <Input id="weight" type="number" inputMode="decimal" placeholder="80" value={weight}
-            onChange={e => e.target.value.length <= 5 && setWeight(e.target.value)}
-            className="bg-secondary border-border pr-10 h-12 text-lg" />
-          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">kg</span>
+    {
+      title: "What's your name?",
+      body: (
+        <Input aria-label="Your name" value={name} onChange={e => setName(e.target.value)} placeholder="First name" className="h-16 bg-card text-xl" autoFocus />
+      ),
+      action: <Button size="lg" className="w-full" disabled={!name.trim()} onClick={() => setStep(1)}>Next</Button>,
+    },
+    {
+      title: "One number to hit",
+      text: "No calorie counting. Eat real food and hit your protein.",
+      body: (
+        <>
+          <Label htmlFor="weight">What do you weigh?</Label>
+          <div className="relative">
+            <Input id="weight" type="number" inputMode="decimal" placeholder="80" value={weight} onChange={e => e.target.value.length <= 5 && setWeight(e.target.value)} className="h-16 bg-card pr-14 text-xl" />
+            <span className="absolute right-5 top-1/2 -translate-y-1/2 text-base font-semibold text-muted-foreground">kg</span>
+          </div>
+          {validWeight && (
+            <div className="mt-4 rounded-[28px] bg-embers p-6 text-center text-bone animate-in fade-in zoom-in-95">
+              <p className="font-display text-[64px] leading-none tabular-nums text-sun">{proteinTarget(weightKg)} g</p>
+              <p className="mt-2 text-base font-semibold">of protein a day</p>
+            </div>
+          )}
+        </>
+      ),
+      action: <Button size="lg" className="w-full" disabled={!validWeight} onClick={() => setStep(2)}>Next</Button>,
+    },
+    {
+      title: "What do you enjoy?",
+      text: "Pick everything you like. It helps the right people find you.",
+      body: (
+        <div className="flex flex-wrap gap-2">
+          {INTERESTS.map(i => (
+            <button key={i} aria-pressed={interests.includes(i)} onClick={() => toggleInterest(i)}
+              className={cn("h-12 rounded-full px-5 text-base font-semibold transition active:scale-95", interests.includes(i) ? "bg-sun text-char" : "bg-card")}>
+              {i}
+            </button>
+          ))}
         </div>
-      </div>
-      {validWeight && (
-        <div className="bg-secondary rounded-2xl p-5 text-center">
-          <p className="font-heading font-bold text-4xl text-primary">{proteinTarget(weightKg)}g</p>
-          <p className="text-sm text-muted-foreground mt-1">protein a day</p>
-        </div>
-      )}
-      <Button onClick={() => setStep(2)} disabled={!validWeight} className="w-full h-12 font-heading font-bold rounded-2xl">
-        Next <ChevronRight className="h-4 w-4 ml-1" />
-      </Button>
-    </div>,
-
-    // ── 2: Interests ──
-    <div key="interests" className="space-y-5">
-      <div>
-        <h2 className="font-display uppercase leading-tight text-3xl">What do you train?</h2>
-        <p className="text-sm text-muted-foreground mt-1">Pick all that apply — helps find your tribe</p>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {INTERESTS.map(i => (
-          <button key={i} onClick={() => toggleInterest(i)}
-            className={cn("px-3 py-1.5 rounded-full text-sm font-heading font-medium border transition-all",
-              interests.includes(i) ? "bg-primary text-primary-foreground border-primary" : "bg-secondary border-border text-foreground")}>
-            {interests.includes(i) && <Check className="h-3 w-3 inline mr-1" />}{i}
-          </button>
-        ))}
-      </div>
-      <Button onClick={finish} disabled={saving} className="w-full h-12 font-heading font-bold rounded-2xl">
-        {saving ? "Setting up…" : "Start Training 🔥"}
-      </Button>
-    </div>,
+      ),
+      action: <Button size="lg" className="w-full" disabled={saving} onClick={finish}>{saving ? "Setting up" : "Lock in"}</Button>,
+    },
   ];
+  const { title, text, body, action } = steps[step];
 
   return (
-    <div className="fixed inset-0 z-[80] bg-background flex flex-col items-center justify-center p-6">
-      <TribeLogo className="text-4xl mb-6" />
-      <div className="flex gap-2 mb-8">
-        {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
-          <div key={i} className={cn("h-1.5 rounded-full transition-all duration-300",
-            i === step ? "w-8 bg-primary" : i < step ? "w-4 bg-primary/50" : "w-4 bg-secondary")} />
-        ))}
+    <div className="fixed inset-0 z-[80] flex flex-col bg-background">
+      <div className="relative h-[34dvh] flex-shrink-0 overflow-hidden bg-primary text-bone">
+        <SunScene progress={0.2 + step * 0.25} className="absolute inset-0" />
+        <TribeLogo className="relative ml-5 text-3xl" dotClassName="bg-sun" style={{ marginTop: "calc(env(safe-area-inset-top) + 1.25rem)" }} />
       </div>
-      <div className="w-full max-w-sm overflow-y-auto max-h-[80dvh]">
-        {steps[step]}
+      <div className="relative -mt-7 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-background">
+        <div className="mx-auto w-full max-w-lg flex-1 overflow-y-auto px-5 pt-7">
+          <div className="flex gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={step + 1}>
+            {steps.map((_, i) => <span key={i} className={cn("h-1.5 w-8 rounded-full transition-colors", i <= step ? "bg-primary" : "bg-char/10")} />)}
+          </div>
+          <h1 className="mt-5 font-display text-[36px] uppercase leading-[1.08]">{title}</h1>
+          {text && <p className="mt-1.5 text-base text-muted-foreground">{text}</p>}
+          <div className="py-6">{body}</div>
+        </div>
+        <div className="mx-auto w-full max-w-lg px-5 pt-3" style={{ paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))" }}>{action}</div>
       </div>
     </div>
   );

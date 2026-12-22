@@ -2,7 +2,7 @@ import { useState, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, X, Loader2, Image } from "lucide-react";
+import { Plus, X, Image } from "lucide-react";
 import { supabase } from "@/api/supabaseClient";
 import { useAuth } from "@/lib/AuthContext";
 import { useQueryClient } from "@tanstack/react-query";
@@ -95,13 +95,13 @@ export default function CreatePostDialog() {
         media_url: null,
         media_type: null,
         user_id: user.id,
-        author_name: user.full_name || user.email,
+        author_name: user.full_name || "Tribe member",
         author_image: user.profile_image || "",
       });
-      if (error) toast.error("Failed to post.");
+      if (error) toast.error("Couldn't post that. Try again.");
       else {
         queryClient.invalidateQueries({ queryKey: ["posts"] });
-        toast.success("Posted to your tribe!");
+        toast.success("Posted");
       }
       return;
     }
@@ -115,7 +115,7 @@ export default function CreatePostDialog() {
           media_url,
           media_type: mediaType,
           user_id: user.id,
-          author_name: user.full_name || user.email,
+          author_name: user.full_name || "Tribe member",
           author_image: user.profile_image || "",
         });
         if (insertError) {
@@ -132,47 +132,26 @@ export default function CreatePostDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button data-tour="create-post" size="icon" className="rounded-full h-12 w-12 shadow-lg shadow-primary/30">
-          <Plus className="h-6 w-6" />
-        </Button>
+        <Button size="sm"><Plus />Post</Button>
       </DialogTrigger>
-      <DialogContent className="bg-card border-border max-w-md">
-        <DialogHeader>
-          <DialogTitle className="font-heading">Share with your Tribe</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-3 pt-2">
-          <Textarea
-            placeholder="What did you crush today?"
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            className="bg-secondary border-border min-h-[80px] resize-none"
-          />
-
-          {mediaPreview ? (
-            <div className="relative rounded-xl overflow-hidden">
-              {mediaType === "video"
-                ? <video src={mediaPreview} className="w-full max-h-48 object-cover" controls />
-                : <img src={mediaPreview} alt="" className="w-full max-h-48 object-cover" />}
-              <button onClick={clearMedia} className="absolute top-2 right-2 bg-black/60 rounded-full p-1">
-                <X className="h-4 w-4 text-white" />
-              </button>
-            </div>
-          ) : (
-            <label className="flex flex-col items-center justify-center h-24 border-2 border-dashed border-border rounded-xl cursor-pointer hover:border-primary/50 transition-colors">
-              <Image className="h-6 w-6 text-muted-foreground mb-1" />
-              <span className="text-sm text-muted-foreground">Add photo or video (max 30s)</span>
-              <input ref={fileInputRef} type="file" accept="image/*,video/*" className="hidden" onChange={handleFileChange} />
-            </label>
-          )}
-
-          <Button
-            onClick={handlePost}
-            disabled={!content && !mediaFile}
-            className="w-full font-heading font-semibold"
-          >
-            Post to Tribe
-          </Button>
-        </div>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Share with the tribe</DialogTitle></DialogHeader>
+        <Textarea aria-label="Your post" placeholder="What did you do today?" value={content} onChange={(e) => setContent(e.target.value)} className="min-h-[120px]" />
+        {mediaPreview ? (
+          <div className="relative overflow-hidden rounded-3xl">
+            {mediaType === "video"
+              ? <video src={mediaPreview} className="max-h-72 w-full object-cover" controls playsInline />
+              : <img src={mediaPreview} alt="" className="max-h-72 w-full object-cover" />}
+            <button onClick={clearMedia} aria-label="Remove" className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-char/70 text-bone"><X className="h-5 w-5" /></button>
+          </div>
+        ) : (
+          <label className="flex h-24 cursor-pointer items-center justify-center gap-3 rounded-3xl border-[1.5px] border-dashed border-char/20 active:bg-secondary">
+            <Image className="h-6 w-6 text-primary" />
+            <span><span className="block text-[15px] font-semibold">Add a photo or video</span><span className="block text-[13px] text-muted-foreground">Videos up to 30 seconds</span></span>
+            <input ref={fileInputRef} type="file" accept="image/*,video/*" className="hidden" onChange={handleFileChange} />
+          </label>
+        )}
+        <Button size="lg" onClick={handlePost} disabled={!content.trim() && !mediaFile}>Post</Button>
       </DialogContent>
     </Dialog>
   );
