@@ -61,8 +61,8 @@ function NextWorkout({ todaysWorkout }) {
   }
 
   return (
-    <div className="bg-sea px-5 pb-6 text-bone">
-      <div className="mx-auto max-w-lg">
+    <div className="bg-sea pb-6 text-bone">
+      <div className="mx-auto max-w-lg px-5">
         <p className="flex items-center gap-1.5 text-sm font-semibold text-bone/75">
           {todaysWorkout && !draft && <Check className="h-4 w-4 text-sun" strokeWidth={3} />}{label}
         </p>
@@ -191,7 +191,7 @@ export default function Today() {
 
   return (
     <div>
-      <div className="relative h-[calc(310px+env(safe-area-inset-top))] overflow-hidden bg-primary text-bone">
+      <div className="relative h-[calc(310px+env(safe-area-inset-top))] overflow-hidden md:h-[70vw] bg-primary text-bone">
         <SunScene progress={count / HABITS.length} className="absolute inset-0" />
         <div className="relative mx-auto max-w-lg px-5" style={{ paddingTop: "calc(env(safe-area-inset-top) + 1.25rem)" }}>
           <div className="flex items-center justify-between">
