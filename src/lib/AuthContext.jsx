@@ -11,6 +11,9 @@ const loadAccount = () => {
   try { return JSON.parse(localStorage.getItem(ACCOUNT_KEY)); } catch { return null; }
 };
 
+// Email, weight and location are private, so your own profile has its own way in
+const myProfile = () => supabase.rpc('my_profile', {}, { get: true }).single();
+
 const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
@@ -79,7 +82,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const fetchProfile = async (userId) => {
-    const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).single();
+    const { data, error } = await myProfile();
     if (data) setProfile(data);
     // PGRST116 means no profile yet: a new account, which goes on to onboarding.
     // A failed refresh never replaces a profile that already loaded.
@@ -103,7 +106,7 @@ export const AuthProvider = ({ children }) => {
       return true;
     }
     if (user?.id) {
-      const { data } = await supabase.from("profiles").select("is_premium").eq("id", user.id).single();
+      const { data } = await myProfile();
       const premium = !!data?.is_premium;
       setIsPremium(premium);
       return premium;
@@ -139,9 +142,11 @@ export const AuthProvider = ({ children }) => {
 
   const updateProfile = async (updates) => {
     if (!user) return;
-    const { data, error } = await supabase.from('profiles').update(updates).eq('id', user.id).select().single();
-    if (!error && data) setProfile(data);
-    return { data, error };
+    const { error } = await supabase.from('profiles').update(updates).eq('id', user.id);
+    if (error) return { error };
+    const { data } = await myProfile();
+    setProfile((old) => data || { ...old, ...updates });
+    return { data, error: null };
   };
 
   const checkUserAuth = async () => {

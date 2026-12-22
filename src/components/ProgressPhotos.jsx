@@ -1,11 +1,34 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { differenceInCalendarDays, format, isSameYear } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/api/supabaseClient";
 
 const asDate = (m) => new Date(`${m.date}T12:00:00`);
 const dayLabel = (m) => format(asDate(m), isSameYear(asDate(m), new Date()) ? "d MMM" : "d MMM yyyy");
+
+const DAY = 24 * 60 * 60;
+const pathOf = (url) => { const m = url.match(/\/body-photos\/([^?]+)/); return m && decodeURIComponent(m[1]); };
+
+// Progress photos are private: each one opens through a link made for its owner that stops working after a day
+function usePrivatePhotos(photos) {
+  const paths = photos.map((p) => pathOf(p.photo_url)).filter(Boolean);
+  const { data: links = {} } = useQuery({
+    queryKey: ["photo-links", ...photos.map((p) => p.photo_url)],
+    queryFn: async () => {
+      const { data, error } = await supabase.storage.from("body-photos").createSignedUrls(paths, DAY);
+      if (error) throw error;
+      return Object.fromEntries(data.map((d) => [d.path, d.signedUrl]));
+    },
+    enabled: paths.length > 0,
+    staleTime: (DAY / 2) * 1000,
+    gcTime: (DAY / 2) * 1000,
+    refetchInterval: (DAY / 2) * 1000,
+  });
+  return photos.map((p) => { const path = pathOf(p.photo_url); return path ? { ...p, photo_url: links[path] } : p; });
+}
 
 function gap(before, after) {
   const days = differenceInCalendarDays(asDate(after), asDate(before));
@@ -30,7 +53,7 @@ function Compare({ photos, start }) {
       <div className="grid grid-cols-2 gap-2">
         {shown.map((p, i) => (
           <button key={i} aria-pressed={side === i} aria-label={`${i === 0 ? "Left" : "Right"} photo, ${dayLabel(p)}. Tap to change it.`} onClick={() => setSide(i)} className="text-left">
-            <img src={p.photo_url} alt="" className={cn("aspect-[3/4] w-full rounded-3xl object-cover ring-offset-2 ring-offset-card", side === i && "ring-[3px] ring-primary")} />
+            <img src={p.photo_url} alt="" className={cn("aspect-[3/4] w-full rounded-3xl bg-secondary object-cover ring-offset-2 ring-offset-card", side === i && "ring-[3px] ring-primary")} />
             <span className="mt-2 block text-[15px] font-bold">{dayLabel(p)}</span>
             {p.weight_kg > 0 && <span className="block text-sm tabular-nums text-muted-foreground">{p.weight_kg} kg</span>}
           </button>
@@ -41,7 +64,7 @@ function Compare({ photos, start }) {
         <div className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5">
           {photos.map((p) => (
             <button key={p.date} aria-pressed={pair[side] === p.date} aria-label={dayLabel(p)} onClick={() => setPair(pair.map((d, i) => (i === side ? p.date : d)))} className="w-16 flex-shrink-0">
-              <img src={p.photo_url} alt="" loading="lazy" className={cn("aspect-[3/4] w-full rounded-xl object-cover transition-opacity", pair[side] !== p.date && "opacity-50")} />
+              <img src={p.photo_url} alt="" loading="lazy" className={cn("aspect-[3/4] w-full rounded-xl bg-secondary object-cover transition-opacity", pair[side] !== p.date && "opacity-50")} />
               <span className="mt-1 block text-center text-xs font-medium text-muted-foreground">{dayLabel(p)}</span>
             </button>
           ))}
@@ -52,7 +75,8 @@ function Compare({ photos, start }) {
 }
 
 // `photos` are body measurements that have a photo, newest first
-export default function ProgressPhotos({ photos }) {
+export default function ProgressPhotos({ photos: saved }) {
+  const photos = usePrivatePhotos(saved);
   const [open, setOpen] = useState(null); // the two dates to start with
   if (!photos.length) return null;
   const oldest = photos[photos.length - 1].date;
@@ -63,7 +87,7 @@ export default function ProgressPhotos({ photos }) {
       <div className="-mx-5 flex gap-2 overflow-x-auto px-5">
         {photos.map((p) => (
           <button key={p.date} aria-label={`Open your photo from ${dayLabel(p)}`} onClick={() => setOpen(p.date === oldest ? [oldest, photos[0].date] : [oldest, p.date])} className="w-24 flex-shrink-0 text-left transition active:scale-95">
-            <img src={p.photo_url} alt="" loading="lazy" className="aspect-[3/4] w-full rounded-2xl object-cover" />
+            <img src={p.photo_url} alt="" loading="lazy" className="aspect-[3/4] w-full rounded-2xl bg-secondary object-cover" />
             <span className="mt-1 block text-[13px] font-medium text-muted-foreground">{dayLabel(p)}</span>
           </button>
         ))}

@@ -18,8 +18,8 @@ import TribeChat from "@/components/TribeChat";
 
 const TABS = [{ id: "feed", label: "Feed" }, { id: "people", label: "People" }, { id: "groups", label: "Groups" }, { id: "events", label: "Events" }];
 const FIRST_MESSAGE = "Hey! Let's hit the gym together.";
-// Only what this screen shows. Weight and other private fields are never requested.
-const PERSON_FIELDS = "id, email, full_name, profile_image, city, gym_name, fitness_interests, lat, lng";
+// No emails: a request is sent to a person by id
+const REQUEST_FIELDS = "id, from_user_id, to_user_id, status, message";
 
 function PersonRow({ person, note, children }) {
   const place = [person.distance != null && distanceLabel(person.distance), person.city, person.gym_name].filter(Boolean).join(" · ");
@@ -84,19 +84,19 @@ export default function Tribe() {
 
   const { data: profiles = [], isLoading } = useQuery({
     queryKey: ["profiles"],
-    queryFn: async () => { const { data } = await supabase.from('profiles').select(PERSON_FIELDS); return data || []; },
+    queryFn: async () => { const { data, error } = await supabase.rpc('people', {}, { get: true }); if (error) throw error; return data || []; },
   });
 
   const { data: existingRequests = [] } = useQuery({
     queryKey: ["buddy-requests"],
-    queryFn: async () => { const { data } = await supabase.from('buddy_requests').select('*').eq('from_user_id', user.id); return data || []; },
+    queryFn: async () => { const { data } = await supabase.from('buddy_requests').select(REQUEST_FIELDS).eq('from_user_id', user.id); return data || []; },
     enabled: !!user,
   });
 
   const { data: incomingRequests = [] } = useQuery({
     queryKey: ["incoming-buddy-requests"],
     queryFn: async () => {
-      const { data: reqs } = await supabase.from('buddy_requests').select('*').eq('to_user_email', user.email).eq('status', 'pending');
+      const { data: reqs } = await supabase.from('buddy_requests').select(REQUEST_FIELDS).eq('to_user_id', user.id).eq('status', 'pending');
       if (!reqs?.length) return [];
       const senderIds = reqs.map(r => r.from_user_id);
       const { data: senderProfiles } = await supabase.from('profiles').select('id, full_name, profile_image, gym_name').in('id', senderIds);
@@ -108,7 +108,7 @@ export default function Tribe() {
 
   const acceptRequestMutation = useMutation({
     mutationFn: async (id) => {
-      await supabase.from('buddy_requests').update({ status: 'accepted' }).eq('id', id).eq('to_user_email', user.email);
+      await supabase.from('buddy_requests').update({ status: 'accepted' }).eq('id', id).eq('to_user_id', user.id);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["incoming-buddy-requests"] });
@@ -119,35 +119,31 @@ export default function Tribe() {
 
   const declineRequestMutation = useMutation({
     mutationFn: async (id) => {
-      await supabase.from('buddy_requests').update({ status: 'declined' }).eq('id', id).eq('to_user_email', user.email);
+      await supabase.from('buddy_requests').update({ status: 'declined' }).eq('id', id).eq('to_user_id', user.id);
     },
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["incoming-buddy-requests"] }); toast.success("Request declined"); },
   });
 
-  const { data: acceptedBuddies = [] } = useQuery({
+  const { data: buddyIds = [] } = useQuery({
     queryKey: ["accepted-buddies"],
     queryFn: async () => {
       const [{ data: sent }, { data: received }] = await Promise.all([
-        supabase.from('buddy_requests').select('to_user_email').eq('from_user_id', user.id).eq('status', 'accepted'),
-        supabase.from('buddy_requests').select('from_user_id').eq('to_user_email', user.email).eq('status', 'accepted'),
+        supabase.from('buddy_requests').select('to_user_id').eq('from_user_id', user.id).eq('status', 'accepted'),
+        supabase.from('buddy_requests').select('from_user_id').eq('to_user_id', user.id).eq('status', 'accepted'),
       ]);
-      const emails = (sent || []).map(r => r.to_user_email);
-      const ids = (received || []).map(r => r.from_user_id);
-      const all = [];
-      if (emails.length) { const { data } = await supabase.from('profiles').select(PERSON_FIELDS).in('email', emails); all.push(...(data || [])); }
-      if (ids.length)   { const { data } = await supabase.from('profiles').select(PERSON_FIELDS).in('id', ids);    all.push(...(data || [])); }
-      return [...new Map(all.map(p => [p.id, p])).values()];
+      return [...(sent || []).map(r => r.to_user_id), ...(received || []).map(r => r.from_user_id)];
     },
     enabled: !!user,
   });
+  const acceptedBuddies = profiles.filter(p => buddyIds.includes(p.id));
 
-  useEffect(() => { if (existingRequests.length > 0) setSentRequests(new Set(existingRequests.map(r => r.to_user_email))); }, [existingRequests]);
+  useEffect(() => { if (existingRequests.length > 0) setSentRequests(new Set(existingRequests.map(r => r.to_user_id))); }, [existingRequests]);
 
   const connectMutation = useMutation({
     mutationFn: async ({ profile, message }) => {
       const { error } = await supabase.from('buddy_requests').insert({
         from_user_id: user.id,
-        to_user_email: profile.email,
+        to_user_id: profile.id,
         to_user_name: profile.full_name || "Tribe member",
         status: "pending",
         message,
@@ -155,7 +151,7 @@ export default function Tribe() {
       if (error) throw error;
     },
     onSuccess: (_, { profile }) => {
-      setSentRequests(prev => new Set([...prev, profile.email]));
+      setSentRequests(prev => new Set([...prev, profile.id]));
       queryClient.invalidateQueries({ queryKey: ["buddy-requests"] });
       setConnectPending(null);
       setConnectMessage(FIRST_MESSAGE);
@@ -330,7 +326,7 @@ export default function Tribe() {
                 <Card className="divide-y divide-char/10">
                   {others.map(p => (
                     <PersonRow key={p.id} person={p}>
-                      {sentRequests.has(p.email)
+                      {sentRequests.has(p.id)
                         ? <span className="px-2 text-sm font-semibold text-muted-foreground">Sent</span>
                         : <Button size="sm" variant="secondary" onClick={() => { setConnectMessage(FIRST_MESSAGE); setConnectPending(p); }}>Connect</Button>}
                     </PersonRow>
