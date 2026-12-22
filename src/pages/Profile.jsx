@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { Camera, ChevronRight, Loader2, Scale, Settings } from "lucide-react";
+import { Camera, ChevronLeft, ChevronRight, Loader2, Scale, Settings } from "lucide-react";
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 import { supabase } from "@/api/supabaseClient";
@@ -37,6 +38,7 @@ function RowLink({ href, children }) {
 
 export default function Profile() {
   const { user, logout, deleteAccount, updateProfile, isPremium, refreshPremiumRC } = useAuth();
+  const navigate = useNavigate();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [adminEmail, setAdminEmail] = useState("");
   const [editOpen, setEditOpen] = useState(false);
@@ -203,6 +205,7 @@ export default function Profile() {
 
   return (
     <Screen>
+      <IconButton label="Back to Today" className="-ml-3 -mt-2 mb-1" onClick={() => navigate("/")}><ChevronLeft className="!h-7 !w-7" /></IconButton>
       <ScreenHeader title="Me"><IconButton label="Settings" className="bg-secondary" onClick={() => setSettingsOpen(true)}><Settings /></IconButton></ScreenHeader>
 
       <div className="flex items-center gap-4">

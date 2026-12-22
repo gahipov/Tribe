@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Check, ChevronLeft, ChevronRight, Flame, Minus, Plus, X } from "lucide-react";
+import { ArrowUp, Check, ChevronLeft, ChevronRight, Flame, Minus, PlayCircle, Plus, X } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/api/supabaseClient";
@@ -12,6 +12,9 @@ import { localDate } from "@/lib/nutrition";
 import { celebrate, tap } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import Lesson from "@/components/Lesson";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { lessonFor } from "@/lib/courses";
 import SunScene from "@/components/SunScene";
 
 // Returns last session weight (kg) and whether progression is available — does NOT auto-apply
@@ -169,6 +172,7 @@ export default function ActiveWorkout({ plan, day, draft, onSaved, onClose }) {
   const [logs, setLogs] = useState(draft?.logs ?? {}); // { [exIdx]: [{ reps, weight, done }] }
   const [progressionPrompted, setProgressionPrompted] = useState(draft?.progressionPrompted ?? {});
   const [summary, setSummary] = useState(null);
+  const [lessonOpen, setLessonOpen] = useState(false);
   const swipeStart = useRef(null);
   const activeCard = useRef(null);
   useLightStatusBar("#1f4e5f");
@@ -207,6 +211,7 @@ export default function ActiveWorkout({ plan, day, draft, onSaved, onClose }) {
     return { ...ex, sets: Math.max(1, parseInt(ex.sets) || 1), reps_target: target || 10 };
   });
   const current = exercises[exIdx];
+  const lesson = lessonFor(current.name);
   const last = getSuggested(current, history);
   const sets = logs[exIdx] || plannedSets(current, last);
   const activeSet = sets.findIndex((s) => !s.done);
@@ -321,6 +326,7 @@ export default function ActiveWorkout({ plan, day, draft, onSaved, onClose }) {
           {planText(current)}
         </p>
         {current.notes && <p className="mt-0.5 text-[15px] text-bone/80">{current.notes}</p>}
+        {lesson && <button onClick={() => setLessonOpen(true)} className="-mb-2 flex h-11 items-center gap-1.5 text-[15px] font-semibold text-sun"><PlayCircle className="h-5 w-5" />How to do it</button>}
       </div>
 
       <div className="flex-1 overflow-y-auto rounded-t-[28px] bg-background text-foreground">
@@ -392,6 +398,9 @@ export default function ActiveWorkout({ plan, day, draft, onSaved, onClose }) {
           </div>
         </div>
       </div>
+      <Dialog open={lessonOpen && !!lesson} onOpenChange={setLessonOpen}>
+        <DialogContent>{lesson && <Lesson lesson={lesson} />}</DialogContent>
+      </Dialog>
     </div>
   );
 }

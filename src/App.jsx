@@ -20,6 +20,7 @@ import Layout from './components/Layout';
 import Today from './pages/Today';
 import Workouts from './pages/Workouts';
 import Nutrition from './pages/Nutrition';
+import Learn from './pages/Learn';
 import Tribe from './pages/Tribe';
 import Profile from './pages/Profile';
 
@@ -86,6 +87,7 @@ const AuthenticatedApp = () => {
             <Route path="/" element={<Today />} />
             <Route path="/workouts" element={<Workouts />} />
             <Route path="/nutrition" element={<Nutrition />} />
+            <Route path="/learn" element={<Learn />} />
             <Route path="/tribe" element={<Tribe />} />
             <Route path="/discover" element={<Navigate to="/tribe" replace />} />
             <Route path="/profile" element={<Profile />} />

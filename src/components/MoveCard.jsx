@@ -80,7 +80,7 @@ export default function MoveCard({ workouts }) {
   const today = workouts.filter((w) => isMovement(w) && w.date === localDate());
 
   return (
-    <Section title="Move" action={total > 0 && <span className="text-sm font-medium tabular-nums text-muted-foreground">{formatMinutes(total)} this week</span>}>
+    <Section title="Log an activity" action={total > 0 && <span className="text-sm font-medium tabular-nums text-muted-foreground">{formatMinutes(total)} this week</span>}>
       {today.length > 0 && (
         <ul className="mb-3 divide-y divide-char/10 rounded-3xl bg-card px-4">
           {today.map((w) => (

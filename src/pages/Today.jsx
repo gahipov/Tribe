@@ -1,8 +1,7 @@
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
 import { format, subDays } from "date-fns";
-import { Check, ChevronRight, Play } from "lucide-react";
-import { supabase } from "@/api/supabaseClient";
+import { Check, Minus, Play, Plus } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { useMeals, useWorkouts } from "@/hooks/useTribeData";
 import { useLightStatusBar } from "@/hooks/useStatusBar";
@@ -12,18 +11,12 @@ import { DEFAULT_PROTEIN_GOAL, localDate, sumProtein } from "@/lib/nutrition";
 import { countSets, isMovement, workoutTitle } from "@/lib/workouts";
 import { celebrate, tap } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
-import { Avatar, Section } from "@/components/Screen";
+import { Avatar, IconButton, Section } from "@/components/Screen";
 import { Button } from "@/components/ui/button";
+import LogMealDialog from "@/components/LogMealDialog";
 import MoveCard from "@/components/MoveCard";
 import SunScene from "@/components/SunScene";
 import { TribeLogo } from "@/components/TribeLogo";
-
-function greeting(hour) {
-  if (hour < 5) return "Evening";
-  if (hour < 12) return "Morning";
-  if (hour < 18) return "Afternoon";
-  return "Evening";
-}
 
 function NextWorkout({ todaysWorkout }) {
   const { draft, nextDay, plan, start, resume, discard } = useWorkoutSession();
@@ -33,74 +26,88 @@ function NextWorkout({ todaysWorkout }) {
   if (draft) {
     label = "Unfinished workout";
     title = draft.day.focus || draft.day.day;
-    meta = "Your sets are saved on this phone.";
-    action = (
-      <div className="flex gap-2">
-        <Button variant="sun" size="lg" className="flex-1" onClick={resume}><Play className="fill-current" />Resume workout</Button>
-        <Button size="lg" className="bg-white/10 text-bone" onClick={discard}>Discard</Button>
-      </div>
-    );
+    action = { text: "Resume", name: "Resume workout", onClick: resume };
   } else if (todaysWorkout) {
     label = "Today's workout is done";
     title = workoutTitle(todaysWorkout);
-    meta = [
-      todaysWorkout.duration_minutes > 0 && `${todaysWorkout.duration_minutes} min`,
-      countSets(todaysWorkout.exercises) > 0 && `${countSets(todaysWorkout.exercises)} sets`,
-      nextDay && `next up: ${nextDay.focus || nextDay.day}`,
-    ].filter(Boolean).join(" · ");
+    meta = nextDay && `Next up: ${nextDay.focus || nextDay.day}`;
   } else if (nextDay) {
     label = "Next workout";
     title = nextDay.focus || nextDay.day;
-    meta = `${nextDay.day} · ${nextDay.exercises?.length || 0} exercises · ${countSets(nextDay.exercises)} sets`;
-    action = <Button variant="sun" size="lg" className="w-full" onClick={() => start(nextDay, plan)} disabled={!nextDay.exercises?.length}><Play className="fill-current" />Start workout</Button>;
+    meta = `${nextDay.exercises?.length || 0} exercises · ${countSets(nextDay.exercises)} sets`;
+    action = { text: "Start", name: "Start workout", onClick: () => start(nextDay, plan), disabled: !nextDay.exercises?.length };
   } else {
-    label = "Your training";
+    label = "Workout";
     title = "Pick a plan";
-    meta = "Choose one and your next workout is always here.";
-    action = <Button variant="sun" size="lg" className="w-full" onClick={() => navigate("/workouts")}>Choose a plan</Button>;
+    action = { text: "Choose", name: "Choose a plan", onClick: () => navigate("/workouts") };
   }
 
   return (
-    <div className="bg-sea pb-6 text-bone">
-      <div className="mx-auto max-w-lg px-5">
+    <div className="flex items-center gap-3 rounded-[28px] bg-sea p-5 text-bone">
+      <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 text-sm font-semibold text-bone/75">
           {todaysWorkout && !draft && <Check className="h-4 w-4 text-sun" strokeWidth={3} />}{label}
         </p>
-        <h2 className="mt-1 font-display text-[32px] uppercase leading-[1.1]">{title}</h2>
-        {meta && <p className="mt-1 text-[15px] text-bone/80">{meta}</p>}
-        {action && <div className="mt-4">{action}</div>}
+        <h2 className="mt-0.5 line-clamp-2 font-display text-[28px] uppercase leading-[1.1]">{title}</h2>
+        {meta && <p className="mt-0.5 truncate text-[15px] text-bone/80">{meta}</p>}
+        {draft && <button onClick={discard} className="-mb-2 h-10 text-sm font-semibold text-bone/75">Discard</button>}
       </div>
+      {action && (
+        <Button variant="sun" size="lg" className="flex-shrink-0 px-5" aria-label={action.name} disabled={action.disabled} onClick={action.onClick}>
+          {action.text !== "Choose" && <Play className="fill-current" />}{action.text}
+        </Button>
+      )}
     </div>
   );
 }
 
-function HabitTile({ habit, day, done, protein, goal, onTap }) {
-  const { icon: Icon, label } = habit;
-  const water = day.water || 0;
-  const share = habit.id === "protein" ? Math.min(1, protein / goal) : habit.id === "water" ? water / WATER_STEPS : null;
-  const detail = habit.id === "protein" ? `${protein} of ${goal} g` : habit.id === "water" ? `${(water * 0.5).toFixed(1)} of 2 L` : null;
+const rowStyle = "flex min-h-[62px] w-full items-center gap-3 px-4 py-2 text-left";
+
+function RowText({ habit, done, detail, share }) {
+  const { icon: Icon, label, color } = habit;
   return (
-    <button
-      onClick={onTap}
-      aria-pressed={habit.id === "protein" ? undefined : done}
-      className={cn("flex min-h-[124px] flex-col justify-between rounded-3xl p-4 text-left transition duration-200 active:scale-[0.97]", done ? habit.done : "bg-card")}
-    >
-      <span className="flex w-full items-start justify-between">
-        <Icon className="h-7 w-7" strokeWidth={1.9} />
-        <span className={cn("flex h-7 w-7 items-center justify-center rounded-full", done ? "bg-white/25" : "border-2 border-char/15")}>
-          {done && <Check className="h-4 w-4" strokeWidth={3} />}
-        </span>
-      </span>
-      <span className="w-full">
-        <span className="block text-[15px] font-bold leading-tight">{label}</span>
-        {detail && <span className={cn("mt-0.5 block text-[13px] tabular-nums", done ? "opacity-80" : "text-muted-foreground")}>{detail}</span>}
-        {share !== null && !done && (
-          <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-secondary">
-            <span className={cn("block h-full rounded-full transition-all duration-500", habit.done)} style={{ width: `${share * 100}%` }} />
+    <>
+      <span className={cn("flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full", color)}><Icon className="h-5 w-5" /></span>
+      <span className="min-w-0 flex-1">
+        <span className={cn("block text-base font-semibold leading-tight", done && "text-muted-foreground")}>{label}</span>
+        {detail && <span className="mt-0.5 block text-sm tabular-nums text-muted-foreground">{detail}</span>}
+        {detail && !done && (
+          <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-secondary">
+            <span className={cn("block h-full rounded-full transition-all duration-500", color)} style={{ width: `${Math.min(1, share) * 100}%` }} />
           </span>
         )}
       </span>
+    </>
+  );
+}
+
+function Tick({ done }) {
+  return (
+    <span className={cn("flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full transition-colors", done ? "bg-leaf text-bone" : "border-[2.5px] border-char/25")}>
+      {done && <Check className="h-[18px] w-[18px]" strokeWidth={3.5} />}
+    </span>
+  );
+}
+
+function TickRow({ habit, done, onToggle }) {
+  return (
+    <button role="checkbox" aria-checked={done} onClick={onToggle} className={cn(rowStyle, "transition-colors active:bg-secondary/60")}>
+      <RowText habit={habit} done={done} />
+      <Tick done={done} />
     </button>
+  );
+}
+
+// Protein and water fill up over the day, so they get a button that adds to them
+function AmountRow({ habit, done, detail, share, add, addName, onAdd, onRemove }) {
+  return (
+    <div className={rowStyle}>
+      <RowText habit={habit} done={done} detail={detail} share={share} />
+      {onRemove && <IconButton label="Take half a litre off" className="-mr-1 text-muted-foreground" onClick={onRemove}><Minus /></IconButton>}
+      {done
+        ? <Tick done />
+        : <button aria-label={addName} onClick={onAdd} className="flex h-11 flex-shrink-0 items-center gap-1 rounded-full bg-secondary pl-3 pr-4 text-[15px] font-semibold transition active:scale-95"><Plus className="h-4 w-4" strokeWidth={3} />{add}</button>}
+    </div>
   );
 }
 
@@ -130,38 +137,13 @@ function WeekStrip({ days }) {
   );
 }
 
-function LatestPost() {
-  const { data: post } = useQuery({
-    queryKey: ["latest-post"],
-    queryFn: async () => {
-      const { data } = await supabase.from("posts").select("id, author_name, author_image, content, media_url, media_type, post_type").order("created_at", { ascending: false }).limit(1);
-      return data?.[0] || null;
-    },
-  });
-  if (!post) return null;
-  const text = post.content || (post.media_type === "video" ? "Shared a video" : "Shared a photo");
-  return (
-    <Section title="From the tribe">
-      <Link to="/tribe" className="flex items-center gap-3 rounded-3xl bg-card p-4 transition active:scale-[0.98]">
-        <Avatar src={post.author_image} name={post.author_name} />
-        <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-bold">{post.author_name || "Tribe member"}</span>
-          <span className="block truncate text-[15px] text-muted-foreground">{text}</span>
-        </span>
-        {post.media_url && post.media_type !== "video" && <img src={post.media_url} alt="" className="h-12 w-12 rounded-xl object-cover" />}
-        <ChevronRight className="h-5 w-5 flex-shrink-0 text-muted-foreground" />
-      </Link>
-    </Section>
-  );
-}
-
 export default function Today() {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const { data: meals = [] } = useMeals();
   const { data: workouts = [] } = useWorkouts();
   const [log, update] = useDayLog(user?.id);
-  useLightStatusBar("#8f1c16");
+  const [mealOpen, setMealOpen] = useState(false);
+  useLightStatusBar("#b3261e");
 
   const now = new Date();
   const today = localDate(now);
@@ -169,9 +151,9 @@ export default function Today() {
   const proteinOn = (date) => sumProtein(meals.filter((m) => m.date === date));
   const protein = proteinOn(today);
   const day = log[today] || {};
+  const water = day.water || 0;
   const count = lockedCount(day, protein >= goal);
-  const all = count === HABITS.length;
-  const firstName = (user?.full_name || "").trim().split(" ")[0];
+  const left = HABITS.length - count;
 
   const week = Array.from({ length: 7 }, (_, i) => {
     const date = subDays(now, 6 - i);
@@ -179,45 +161,48 @@ export default function Today() {
     return { date, isToday: i === 6, count: lockedCount(log[key], proteinOn(key) >= goal) };
   });
 
-  const tapHabit = (id) => {
-    if (id === "protein") return navigate("/nutrition");
-    const changes = id === "water"
-      ? { water: ((day.water || 0) + 1) % (WATER_STEPS + 1) }
-      : { [id]: !day[id] };
+  const change = (changes) => {
     update(today, changes);
     if (lockedCount({ ...day, ...changes }, protein >= goal) === HABITS.length) celebrate();
     else tap();
   };
 
+  const renderHabit = (habit) => {
+    const done = isHabitDone(habit.id, day, protein >= goal);
+    if (habit.id === "protein") {
+      return <AmountRow habit={habit} done={done} detail={`${protein} of ${goal} g`} share={protein / goal} add="Meal" addName="Add a meal" onAdd={() => setMealOpen(true)} />;
+    }
+    if (habit.id === "water") {
+      return <AmountRow habit={habit} done={done} detail={`${water * 0.5} of 2 litres`} share={water / WATER_STEPS} add="½ L" addName="Add half a litre" onAdd={() => change({ water: water + 1 })} onRemove={water > 0 ? () => change({ water: water - 1 }) : null} />;
+    }
+    return <TickRow habit={habit} done={done} onToggle={() => change({ [habit.id]: !day[habit.id] })} />;
+  };
+
   return (
     <div>
-      <div className="relative h-[calc(310px+env(safe-area-inset-top))] overflow-hidden md:h-[70vw] bg-primary text-bone">
-        <SunScene progress={count / HABITS.length} className="absolute inset-0" />
-        <div className="relative mx-auto max-w-lg px-5" style={{ paddingTop: "calc(env(safe-area-inset-top) + 1.25rem)" }}>
+      <div className="relative h-[calc(176px+env(safe-area-inset-top))] overflow-hidden bg-primary text-bone md:h-[49vw]">
+        <SunScene low sunX={272} progress={count / HABITS.length} className="absolute inset-x-0 bottom-0 h-[176px] md:h-[49vw]" />
+        <div className="relative mx-auto max-w-lg px-5" style={{ paddingTop: "calc(env(safe-area-inset-top) + 1rem)" }}>
           <div className="flex items-center justify-between">
             <TribeLogo className="text-2xl" dotClassName="bg-sun" />
-            <p className="text-sm font-semibold">{format(now, "EEEE d MMMM")}</p>
+            <Link to="/profile" data-tour="me" aria-label="Your profile" className="rounded-full ring-2 ring-bone transition active:scale-95"><Avatar src={user?.profile_image} name={user?.full_name} className="h-10 w-10" /></Link>
           </div>
-          <h1 className="mt-7 max-w-[70%] break-words font-display text-[min(44px,12vw)] uppercase leading-[1.02]">
-            {all ? "Locked in" : <>{greeting(now.getHours())}{firstName && <>,<br />{firstName}</>}</>}
-          </h1>
-          <p className="mt-2 text-base font-semibold">{all ? "All six. Locked in is more fun." : `${count} of ${HABITS.length} locked in today`}</p>
+          <h1 className="mt-3 font-display text-[34px] uppercase leading-none">{left === 0 ? "Locked in" : `${left} ${left === 1 ? "thing" : "things"} left`}</h1>
+          <p className="mt-1.5 text-[15px] font-semibold">{format(now, "EEEE d MMMM")}</p>
         </div>
       </div>
-      <NextWorkout todaysWorkout={workouts.find((w) => w.date === today && !isMovement(w))} />
 
-      <div className="mx-auto max-w-lg px-5 pb-10">
-        <Section title="Lock in your day" className="mt-6">
-          <div className="grid grid-cols-2 gap-3" data-tour="habits">
-            {HABITS.map((h) => (
-              <HabitTile key={h.id} habit={h} day={day} protein={protein} goal={goal} done={isHabitDone(h.id, day, protein >= goal)} onTap={() => tapHabit(h.id)} />
-            ))}
-          </div>
+      <div className="mx-auto max-w-lg px-5 pb-10 pt-4">
+        <NextWorkout todaysWorkout={workouts.find((w) => w.date === today && !isMovement(w))} />
+        <Section title="Today's checklist" className="mt-5" action={<span className="text-sm font-medium tabular-nums text-muted-foreground">{count} of {HABITS.length} done</span>}>
+          <ul className="divide-y divide-char/10 overflow-hidden rounded-[28px] bg-card">
+            {HABITS.map((h) => <li key={h.id}>{renderHabit(h)}</li>)}
+          </ul>
         </Section>
         <MoveCard workouts={workouts} />
         <WeekStrip days={week} />
-        <LatestPost />
       </div>
+      <LogMealDialog open={mealOpen} onOpenChange={setMealOpen} />
     </div>
   );
 }

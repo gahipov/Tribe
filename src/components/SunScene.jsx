@@ -3,15 +3,17 @@ import { cn } from "@/lib/utils";
 
 const LOW = 252;
 const HIGH = 92;
+const LOW_HIGH = 196; // top of the climb in the low version
 
 // The Tribe sunrise: ember sky, sun and sea. `progress` runs from 0 (sun on the
 // horizon) to 1 (full sun), so the sun climbs as the day gets locked in.
-export default function SunScene({ progress = 0.5, sunX = 292, className }) {
+// `low` is a short strip around the horizon, for a header.
+export default function SunScene({ progress = 0.5, sunX = 292, low = false, className }) {
   const id = useId();
-  const y = LOW - (LOW - HIGH) * Math.min(1, Math.max(0, progress));
+  const y = LOW - (LOW - (low ? LOW_HIGH : HIGH)) * Math.min(1, Math.max(0, progress));
   const rise = { transform: `translateY(${y}px)`, transition: "transform 900ms cubic-bezier(0.22, 1, 0.36, 1)" };
   return (
-    <svg viewBox="0 0 390 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true" className={cn("block h-full w-full", className)}>
+    <svg viewBox={low ? "0 108 390 192" : "0 0 390 340"} preserveAspectRatio="xMidYMax slice" aria-hidden="true" className={cn("block h-full w-full", className)}>
       <defs>
         <linearGradient id={`${id}sky`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#8f1c16" />

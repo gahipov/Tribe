@@ -1,15 +1,17 @@
 import { Outlet, Link, useLocation } from "react-router-dom";
-import { Sun, Dumbbell, Beef, Users, User } from "lucide-react";
+import { Sun, Dumbbell, Beef, BookOpen, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { COURSES } from "@/lib/courses";
 import UploadBanner from "@/components/UploadBanner";
 import { WorkoutSessionProvider } from "@/lib/workoutSession";
 
+// Your own page is behind the photo on Today
 const TABS = [
   { path: "/", icon: Sun, label: "Today", tour: "today" },
   { path: "/workouts", icon: Dumbbell, label: "Train", tour: "train" },
   { path: "/nutrition", icon: Beef, label: "Eat", tour: "eat" },
+  ...(COURSES.length ? [{ path: "/learn", icon: BookOpen, label: "Learn", tour: "learn" }] : []),
   { path: "/tribe", icon: Users, label: "Tribe", tour: "tribe" },
-  { path: "/profile", icon: User, label: "Me", tour: "me" },
 ];
 
 export default function Layout() {
