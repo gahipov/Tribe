@@ -257,7 +257,7 @@ export default function ActiveWorkout({ plan, day, draft, onFinish, onCancel }) 
     const totalSets = Object.values(logs).reduce((acc, l) => acc + (l?.filter(s => s.done).length || 0), 0);
     const completedExercises = exercises.filter((_, i) => allSetsDone(i)).length;
     return (
-      <div className="fixed inset-0 bg-background flex flex-col items-center justify-center p-6 z-50" style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))', paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}>
+      <div className="fixed inset-0 bg-background flex flex-col items-center justify-center p-6 z-[60]" style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))', paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}>
         <div className="text-center space-y-4 max-w-sm w-full">
           <div className="h-24 w-24 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-2">
             <Trophy className="h-12 w-12 text-primary" />
@@ -287,7 +287,7 @@ export default function ActiveWorkout({ plan, day, draft, onFinish, onCancel }) 
 
   return (
     <div
-      className="fixed inset-0 bg-background flex flex-col z-50 select-none"
+      className="fixed inset-0 bg-background flex flex-col z-[60] select-none"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
