@@ -31,8 +31,8 @@ export default function WorkoutProgress({ workouts: all }) {
 
   return (
     <>
-      <div className="rounded-[28px] bg-char p-5 text-bone">
-        <p className="font-display text-[56px] leading-none tabular-nums text-sun">{streak}</p>
+      <div className="rounded-[24px] bg-char p-5 text-bone">
+        <p className="font-title text-[46px] leading-none tabular-nums text-sun">{streak}</p>
         <h2 className="mt-2 text-lg font-bold">{streak === 1 ? "week" : "weeks"} in a row</h2>
         <p className="text-[15px] text-bone/75">Training {WEEKLY_MINIMUM} days or more every week.</p>
         <dl className="mt-5 grid grid-cols-3 gap-3 border-t border-white/15 pt-4">
@@ -84,7 +84,7 @@ export default function WorkoutProgress({ workouts: all }) {
                   <p className="truncate text-base font-semibold">{b.name}</p>
                   <p className="text-sm text-muted-foreground">{format(new Date(`${b.date}T12:00:00`), "d MMM yyyy")}</p>
                 </div>
-                <p className="flex-shrink-0 font-display text-2xl tabular-nums">{b.kg} <span className="font-body text-sm font-semibold text-muted-foreground">kg</span></p>
+                <p className="flex-shrink-0 font-title text-[21px] tabular-nums">{b.kg} <span className="text-sm font-semibold tracking-normal text-muted-foreground">kg</span></p>
               </div>
             ))}
           </Card>

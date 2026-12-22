@@ -2,6 +2,7 @@ import { Outlet, Link, useLocation } from "react-router-dom";
 import { Sun, Dumbbell, Beef, BookOpen, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { COURSES } from "@/lib/courses";
+import { Highlight } from "@/components/Motion";
 import UploadBanner from "@/components/UploadBanner";
 import { WorkoutSessionProvider } from "@/lib/workoutSession";
 
@@ -25,7 +26,7 @@ export default function Layout() {
           <Outlet />
         </main>
         <UploadBanner />
-        <nav aria-label="Main" className="z-50 flex-shrink-0 border-t border-char/10 bg-card" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+        <nav aria-label="Main" className="z-50 flex-shrink-0 border-t border-char/[0.07] bg-card/90 backdrop-blur-xl" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
           <div className="mx-auto flex max-w-lg px-2 pb-1.5 pt-2">
             {TABS.map(({ path, icon: Icon, label, tour }) => {
               const active = path === "/" ? today : pathname.startsWith(path);
@@ -37,10 +38,11 @@ export default function Layout() {
                   aria-current={active ? "page" : undefined}
                   className={cn("flex flex-1 flex-col items-center gap-1 transition active:scale-95", active ? "text-foreground" : "text-muted-foreground")}
                 >
-                  <span className={cn("flex h-8 w-14 items-center justify-center rounded-full transition-colors", active && "bg-sun text-char")}>
-                    <Icon className="h-[22px] w-[22px]" strokeWidth={active ? 2.25 : 1.9} />
+                  <span className={cn("relative flex h-8 w-14 items-center justify-center")}>
+                    {active && <Highlight id="tab" className="bg-sun" />}
+                    <Icon className="relative h-[22px] w-[22px]" strokeWidth={active ? 2.1 : 1.8} />
                   </span>
-                  <span className={cn("text-[11px] leading-none", active ? "font-bold" : "font-medium")}>{label}</span>
+                  <span className={cn("text-[11px] leading-none", active ? "font-semibold" : "font-medium")}>{label}</span>
                 </Link>
               );
             })}

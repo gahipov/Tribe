@@ -30,25 +30,25 @@ function CurrentPlan({ onOpen }) {
   const exercises = day.exercises || [];
   return (
     <>
-      <div className="rounded-[28px] bg-sea p-5 text-bone">
-        <p className="text-sm font-semibold text-bone/75">{draft ? "Unfinished workout" : `Next workout · ${day.day}`}</p>
-        <h2 className="mt-1 font-display text-[32px] uppercase leading-[1.1]">{day.focus || day.day}</h2>
-        <ul className="mt-4 divide-y divide-white/10 border-t border-white/10">
+      <div className="rounded-[24px] bg-card p-5 shadow-card">
+        <p className="text-sm font-medium text-muted-foreground">{draft ? "Unfinished workout" : `Next workout · ${day.day}`}</p>
+        <h2 className="mt-1 font-title text-[26px] leading-[1.15]">{day.focus || day.day}</h2>
+        <ul className="mt-4 divide-y divide-char/[0.07] border-t border-char/[0.07]">
           {exercises.slice(0, 4).map((e, i) => (
             <li key={i} className="flex justify-between gap-4 py-2.5 text-[15px]">
               <span className="truncate font-medium">{e.name}</span>
-              <span className="flex-shrink-0 tabular-nums text-bone/75">{e.sets} × {e.reps}</span>
+              <span className="flex-shrink-0 tabular-nums text-muted-foreground">{e.sets} × {e.reps}</span>
             </li>
           ))}
         </ul>
-        {exercises.length > 4 && <p className="text-sm text-bone/75">and {exercises.length - 4} more</p>}
+        {exercises.length > 4 && <p className="text-sm text-muted-foreground">and {exercises.length - 4} more</p>}
         {draft ? (
           <div className="mt-5 flex gap-2">
-            <Button variant="sun" size="lg" className="flex-1" onClick={resume}><Play className="fill-current" />Resume workout</Button>
-            <Button size="lg" className="bg-white/10 text-bone" onClick={discard}>Discard</Button>
+            <Button size="lg" className="flex-1" onClick={resume}><Play className="fill-current" />Resume workout</Button>
+            <Button size="lg" variant="secondary" onClick={discard}>Discard</Button>
           </div>
         ) : (
-          <Button variant="sun" size="lg" className="mt-5 w-full" disabled={!exercises.length} onClick={() => start(day, plan)}><Play className="fill-current" />Start workout</Button>
+          <Button size="lg" className="mt-5 w-full" disabled={!exercises.length} onClick={() => start(day, plan)}><Play className="fill-current" />Start workout</Button>
         )}
       </div>
       {plan && (
@@ -174,8 +174,8 @@ export default function Workouts() {
         <>
           <CurrentPlan onOpen={(plan) => setSheet({ plan, kind: myPlans.some((p) => p.id === plan.id) ? "mine" : "ready" })} />
           {!activePlan && (
-            <div className="rounded-[28px] bg-sun p-5 text-char">
-              <h2 className="font-display text-[28px] uppercase leading-[1.1]">Pick a plan. Stick to it.</h2>
+            <div className="rounded-[24px] bg-sun p-5 text-char">
+              <h2 className="font-title text-[23px] leading-[1.15]">Pick a plan. Stick to it.</h2>
               <p className="mt-1.5 text-[15px]">Follow one below and your next workout is always one tap away.</p>
             </div>
           )}

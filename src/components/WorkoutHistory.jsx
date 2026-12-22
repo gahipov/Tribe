@@ -50,7 +50,7 @@ export default function WorkoutHistory({ workouts, onEdit, onDelete, onBrowse })
             {items.map((w) => (
               <button key={w.id} onClick={() => setSelected(w)} className="flex w-full items-center gap-4 p-4 text-left active:bg-secondary/60">
                 <span className="w-9 flex-shrink-0 text-center">
-                  <span className="block font-display text-[26px] leading-none tabular-nums">{format(dayOf(w), "d")}</span>
+                  <span className="block font-title text-[22px] leading-none tabular-nums">{format(dayOf(w), "d")}</span>
                   <span className="mt-1 block text-xs font-medium text-muted-foreground">{format(dayOf(w), "EEE")}</span>
                 </span>
                 <span className="min-w-0 flex-1">

@@ -225,10 +225,10 @@ export default function Profile() {
         <p className="mt-1 text-[15px] text-muted-foreground">Into {user.fitness_interests.join(", ")}</p>
       )}
 
-      <div className="mt-6 rounded-[28px] bg-char p-5 text-bone">
+      <div className="mt-6 rounded-[24px] bg-char p-5 text-bone">
         <div className="flex items-end justify-between gap-4">
           <div>
-            <p className="font-display text-[64px] leading-[0.95] tabular-nums text-sun">{streak}</p>
+            <p className="font-title text-[54px] leading-[0.95] tabular-nums text-sun">{streak}</p>
             <p className="mt-2 text-lg font-bold">{streak === 1 ? "week" : "weeks"} in a row</p>
           </div>
           <div className="text-right">
@@ -242,7 +242,7 @@ export default function Profile() {
 
       <Section title="Body">
         {!isPremium ? (
-          <button onClick={openUpgrade} className="flex w-full items-center gap-4 rounded-3xl bg-card p-4 text-left transition active:scale-[0.98]">
+          <button onClick={openUpgrade} className="flex w-full items-center gap-4 rounded-3xl bg-card shadow-card p-4 text-left transition active:scale-[0.98]">
             <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-sun text-char"><Scale className="h-6 w-6" /></span>
             <span className="flex-1">
               <span className="block text-base font-bold leading-tight">Body weight and progress photos</span>
@@ -254,7 +254,7 @@ export default function Profile() {
           <Card className="p-5">
             {latest ? (
               <div className="flex items-end justify-between">
-                <p className="font-display text-[44px] leading-none tabular-nums">{latest} <span className="font-body text-lg font-semibold text-muted-foreground">kg</span></p>
+                <p className="font-title text-[36px] leading-none tabular-nums">{latest} <span className="text-lg font-semibold tracking-normal text-muted-foreground">kg</span></p>
                 {change !== null && <p className="text-sm font-semibold text-muted-foreground">{change > 0 ? "+" : ""}{change} kg since {shortDate(measured[measured.length - 1].date)}</p>}
               </div>
             ) : <p className="text-[15px] text-muted-foreground">Log your weight in the morning, before you eat.</p>}

@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import Lesson from "@/components/Lesson";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { lessonFor } from "@/lib/courses";
-import SunScene from "@/components/SunScene";
+import Sky from "@/components/Sky";
 
 // Returns last session weight (kg) and whether progression is available — does NOT auto-apply
 function getSuggested(exercise, history) {
@@ -95,7 +95,7 @@ function RestBar({ until, total, onDone, onAdd }) {
       <div className="absolute inset-y-0 left-0 bg-white/15 transition-[width] duration-300 ease-linear" style={{ width: `${Math.min(100, (left / total) * 100)}%` }} />
       <div className="relative flex h-14 items-center gap-1 pl-4 pr-2">
         <span className="text-[15px] font-semibold">Rest</span>
-        <span role="timer" className="ml-2 flex-1 font-display text-2xl tabular-nums text-sun">{formatTime(left)}</span>
+        <span role="timer" className="ml-2 flex-1 font-title text-[21px] tabular-nums text-sun">{formatTime(left)}</span>
         <button onClick={onAdd} className="h-10 rounded-full px-3 text-sm font-semibold active:bg-white/10">+15 s</button>
         <button onClick={onDone} className="h-10 rounded-full px-3 text-sm font-semibold active:bg-white/10">Skip</button>
       </div>
@@ -115,7 +115,7 @@ function Stepper({ label, value, step, min, onChange, decimal }) {
         placeholder="0"
         onFocus={(e) => e.target.select()}
         onChange={(e) => onChange((decimal ? parseFloat(e.target.value) : parseInt(e.target.value)) || 0)}
-        className="w-full bg-transparent text-center font-display text-[56px] leading-none tabular-nums placeholder:text-char/25 focus:text-primary focus:outline-none"
+        className="w-full bg-transparent text-center font-title text-[46px] leading-none tabular-nums placeholder:text-char/25 focus:text-primary focus:outline-none"
       />
       <p className="mt-1 text-sm font-medium text-muted-foreground">{label}</p>
       <div className="mt-3 flex justify-center gap-2">
@@ -130,18 +130,18 @@ function Summary({ day, elapsed, saved, bests, onClose }) {
   const sets = saved.reduce((n, e) => n + e.sets, 0);
   const volume = Math.round(volumeKg(saved));
   return (
-    <div className="fixed inset-0 z-[60] flex flex-col overflow-y-auto bg-sea text-bone">
-      <div className="relative h-[42dvh] min-h-[280px] flex-shrink-0 overflow-hidden bg-primary">
-        <SunScene progress={1} sunX={195} className="absolute inset-0" />
+    <div className="fixed inset-0 z-[60] flex flex-col overflow-y-auto bg-char text-bone animate-in fade-in duration-500">
+      <div className="relative h-[42dvh] min-h-[280px] flex-shrink-0 overflow-hidden">
+        <Sky progress={1} sunX={0.5} horizon={0.36} fade={0.3} className="absolute inset-0" />
       </div>
       <div className="mx-auto flex w-full max-w-lg flex-1 flex-col px-5" style={{ paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))" }}>
-        <h1 className="font-display text-[44px] uppercase leading-[1.05]">Workout done</h1>
+        <h1 className="relative -mt-4 font-title text-[36px] leading-[1.12]">Workout done</h1>
         <p className="mt-1 text-base text-bone/80">{day.focus || day.day}</p>
         <dl className="mt-6 grid grid-cols-3 gap-3 border-y border-white/15 py-4">
           {[[formatTime(elapsed), "time"], [sets, sets === 1 ? "set" : "sets"], [volume.toLocaleString(), "kg lifted"]].map(([value, label]) => (
             <div key={label} className="flex flex-col-reverse">
               <dt className="text-sm text-bone/75">{label}</dt>
-              <dd className="font-display text-3xl tabular-nums">{value}</dd>
+              <dd className="font-title text-2xl tabular-nums">{value}</dd>
             </div>
           ))}
         </dl>
@@ -301,7 +301,7 @@ export default function ActiveWorkout({ plan, day, draft, onSaved, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex select-none flex-col bg-sea text-bone"
+      className="fixed inset-0 z-[60] flex select-none flex-col bg-sea bg-[radial-gradient(90%_260px_at_85%_0,rgb(255_210_63/0.16),transparent)] text-bone duration-500 ease-sheet animate-in slide-in-from-bottom"
       onTouchStart={(e) => { swipeStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
       onTouchEnd={handleTouchEnd}
     >
@@ -315,13 +315,13 @@ export default function ActiveWorkout({ plan, day, draft, onSaved, onClose }) {
         <div className="mt-1 flex gap-1.5">
           {exercises.map((ex, i) => (
             <button key={i} onClick={() => goTo(i)} aria-label={`Go to ${ex.name}`} className="flex h-6 flex-1 items-center">
-              <span className={cn("h-[5px] w-full rounded-full", allDone(i) ? "bg-sun" : i === exIdx ? "bg-bone" : "bg-white/20")} />
+              <span className={cn("h-1 w-full rounded-full transition-colors duration-500", allDone(i) ? "bg-sun" : i === exIdx ? "bg-bone" : "bg-white/20")} />
             </button>
           ))}
         </div>
 
         <p className="mt-2 text-sm font-semibold text-bone/75">Exercise {exIdx + 1} of {exercises.length}</p>
-        <h1 className="mt-1 line-clamp-2 font-display text-[34px] uppercase leading-[1.08]">{current.name}</h1>
+        <h1 className="mt-1 line-clamp-2 font-title text-[28px] leading-[1.15]">{current.name}</h1>
         <p className="mt-1.5 text-[15px] text-bone/80">
           {planText(current)}
         </p>
@@ -329,8 +329,8 @@ export default function ActiveWorkout({ plan, day, draft, onSaved, onClose }) {
         {lesson && <button onClick={() => setLessonOpen(true)} className="-mb-2 flex h-11 items-center gap-1.5 text-[15px] font-semibold text-sun"><PlayCircle className="h-5 w-5" />How to do it</button>}
       </div>
 
-      <div className="flex-1 overflow-y-auto rounded-t-[28px] bg-background text-foreground">
-        <div className="mx-auto max-w-lg space-y-3 px-5 py-5">
+      <div className="flex-1 overflow-y-auto rounded-t-[26px] bg-background text-foreground">
+        <div key={exIdx} className="settle mx-auto max-w-lg space-y-3 px-5 py-5">
           {last.setLogs.length > 0 && (
             <p className="px-1 text-[15px] text-muted-foreground">
               Last time: <span className="font-semibold text-foreground">{last.setLogs.map(setText).join(", ")}</span>. Beat it.
@@ -350,7 +350,7 @@ export default function ActiveWorkout({ plan, day, draft, onSaved, onClose }) {
           <ol className="space-y-2" data-testid="sets">
             {sets.map((set, i) => {
               if (i === activeSet) return (
-                <li key={i} ref={activeCard} className="scroll-mt-3 rounded-3xl bg-card p-5">
+                <li key={i} ref={activeCard} className="scroll-mt-3 rounded-3xl bg-card shadow-card p-5">
                   <p className="mb-3 text-center text-[15px] font-bold">{set.warmup ? setName(i) : `${setName(i)} of ${working}`}</p>
                   <div className="flex gap-5">
                     <Stepper label="kg" value={set.weight} step={2.5} min={0} decimal onChange={(v) => updateActive("weight", v)} />

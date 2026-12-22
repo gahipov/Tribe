@@ -353,7 +353,7 @@ export default function Tribe() {
             const isMember = isCreator || joinedTribes.has(tribe.id);
             return (
               <Card key={tribe.id} className="p-5">
-                <h2 className="font-display text-2xl uppercase leading-tight">{tribe.name}</h2>
+                <h2 className="font-title text-[21px] leading-tight">{tribe.name}</h2>
                 <p className="mt-0.5 text-sm text-muted-foreground">{[`${tribe.member_count || 1} ${(tribe.member_count || 1) === 1 ? "member" : "members"}`, tribe.gym_name].filter(Boolean).join(" · ")}</p>
                 {tribe.description && <p className="mt-2 text-[15px]">{tribe.description}</p>}
                 <div className="mt-4 flex items-center gap-2">
@@ -383,7 +383,7 @@ export default function Tribe() {
               <Card key={event.id} className="p-4">
                 <div className="flex gap-4">
                   <div className="flex h-16 w-14 flex-shrink-0 flex-col items-center justify-center rounded-2xl bg-sun text-char">
-                    <span className="font-display text-[26px] leading-none">{format(date, "d")}</span>
+                    <span className="font-title text-[22px] leading-none">{format(date, "d")}</span>
                     <span className="mt-1 text-xs font-bold">{format(date, "MMM")}</span>
                   </div>
                   <div className="min-w-0 flex-1">

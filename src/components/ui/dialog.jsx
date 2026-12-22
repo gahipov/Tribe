@@ -16,7 +16,7 @@ const DialogOverlay = React.forwardRef(({ className, ...props }, ref) => (
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "fixed inset-0 z-[70] bg-char/60 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      "fixed inset-0 z-[70] bg-char/45 backdrop-blur-[3px] duration-300 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
       className
     )}
     {...props} />
@@ -33,7 +33,7 @@ const DialogContent = React.forwardRef(({ className, children, ...props }, ref) 
       // Focus the sheet, not its first field, so the keyboard stays down until it is wanted
       onOpenAutoFocus={(e) => { e.preventDefault(); e.currentTarget.focus(); }}
       className={cn(
-        "fixed inset-x-0 bottom-0 z-[70] mx-auto flex max-h-[92dvh] w-full max-w-lg flex-col gap-5 overflow-y-auto overscroll-contain rounded-t-[28px] bg-card px-5 pt-3 shadow-2xl duration-300 focus:outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom [&>*]:shrink-0",
+        "fixed inset-x-0 bottom-0 z-[70] mx-auto flex max-h-[92dvh] w-full max-w-lg flex-col gap-5 overflow-y-auto overscroll-contain rounded-t-[26px] bg-card px-5 pt-3 shadow-2xl duration-500 ease-sheet data-[state=closed]:duration-300 focus:outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom [&>*]:shrink-0",
         className
       )}
       style={{ paddingBottom: "max(1.5rem, calc(env(safe-area-inset-bottom) + 0.75rem))" }}
@@ -73,7 +73,7 @@ DialogFooter.displayName = "DialogFooter"
 const DialogTitle = React.forwardRef(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn("font-display text-[26px] uppercase leading-[1.1]", className)}
+    className={cn("font-title text-[22px] leading-[1.15]", className)}
     {...props} />
 ))
 DialogTitle.displayName = DialogPrimitive.Title.displayName

@@ -38,15 +38,15 @@ export default function NutritionHistory({ meals, proteinGoal }) {
   return (
     <>
       <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-3xl bg-embers p-4 text-bone">
-          <p className="font-display text-[40px] leading-none tabular-nums text-sun">{hits}<span className="text-2xl text-bone/75"> of 7</span></p>
+        <div className="rounded-3xl bg-card p-4 shadow-card">
+          <p className="font-title text-[32px] leading-none tabular-nums">{hits}<span className="text-xl text-muted-foreground"> of 7</span></p>
           <p className="mt-2 text-[15px] font-bold leading-tight">days on target</p>
-          <p className="mt-0.5 text-[13px] text-bone/75">{proteinGoal} g of protein</p>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">{proteinGoal} g of protein</p>
         </div>
-        <div className="rounded-3xl bg-leaf p-4 text-bone">
-          <p className="font-display text-[40px] leading-none tabular-nums">{realPct === null ? "–" : `${realPct}%`}</p>
+        <div className="rounded-3xl bg-card p-4 shadow-card">
+          <p className="font-title text-[32px] leading-none tabular-nums">{realPct === null ? "–" : `${realPct}%`}</p>
           <p className="mt-2 text-[15px] font-bold leading-tight">real food</p>
-          <p className="mt-0.5 text-[13px] text-bone/80">Aim for 90% this week</p>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">Aim for 90% this week</p>
         </div>
       </div>
 

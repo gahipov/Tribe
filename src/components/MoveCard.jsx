@@ -52,7 +52,7 @@ function LogMovement({ activity, onClose }) {
       <div className="flex items-center justify-between rounded-3xl bg-background p-4">
         <button aria-label="5 minutes less" onClick={() => change(-5)} className="flex h-14 w-14 items-center justify-center rounded-2xl bg-card transition active:scale-95"><Minus className="h-5 w-5" /></button>
         <p className="text-center" aria-live="polite">
-          <span className="block font-display text-[56px] leading-none tabular-nums">{minutes}</span>
+          <span className="block font-title text-[46px] leading-none tabular-nums">{minutes}</span>
           <span className="mt-1 block text-sm font-medium text-muted-foreground">minutes</span>
         </p>
         <button aria-label="5 minutes more" onClick={() => change(5)} className="flex h-14 w-14 items-center justify-center rounded-2xl bg-card transition active:scale-95"><Plus className="h-5 w-5" /></button>
@@ -82,7 +82,7 @@ export default function MoveCard({ workouts }) {
   return (
     <Section title="Log an activity" action={total > 0 && <span className="text-sm font-medium tabular-nums text-muted-foreground">{formatMinutes(total)} this week</span>}>
       {today.length > 0 && (
-        <ul className="mb-3 divide-y divide-char/10 rounded-3xl bg-card px-4">
+        <ul className="mb-3 divide-y divide-char/10 rounded-3xl bg-card shadow-card px-4">
           {today.map((w) => (
             <li key={w.id} className="flex justify-between gap-3 py-3.5 text-[15px]"><span className="truncate font-bold">{workoutTitle(w)}</span><span className="flex-shrink-0 font-semibold tabular-nums">{formatMinutes(w.duration_minutes)}</span></li>
           ))}

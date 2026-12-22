@@ -1,4 +1,6 @@
+import { useId } from "react";
 import { cn } from "@/lib/utils";
+import { Highlight } from "@/components/Motion";
 import { Loader2 } from "lucide-react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -8,19 +10,20 @@ import {
 // Shared building blocks, so every screen has the same rhythm.
 
 export function Screen({ children, className }) {
-  return <div className={cn("mx-auto max-w-lg px-5 pb-10 pt-5", className)}>{children}</div>;
+  return <div className={cn("settle mx-auto max-w-lg px-5 pb-10 pt-5", className)}>{children}</div>;
 }
 
 export function ScreenHeader({ title, children }) {
   return (
     <header className="mb-5 flex min-h-11 items-center justify-between gap-3">
-      <h1 className="font-display text-[40px] uppercase leading-none">{title}</h1>
+      <h1 className="font-title text-[32px] leading-none">{title}</h1>
       <div className="flex items-center gap-2">{children}</div>
     </header>
   );
 }
 
 export function Segments({ items, value, onChange, className }) {
+  const group = useId();
   return (
     <div role="tablist" className={cn("mb-6 flex rounded-full bg-secondary p-1", className)}>
       {items.map(({ id, label, badge }) => (
@@ -31,11 +34,12 @@ export function Segments({ items, value, onChange, className }) {
           onClick={() => onChange(id)}
           className={cn(
             "relative flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full text-sm font-semibold transition-colors",
-            value === id ? "bg-char text-bone" : "text-muted-foreground"
+            value === id ? "text-foreground" : "text-muted-foreground"
           )}
         >
-          {label}
-          {badge > 0 && <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-bone">{badge}</span>}
+          {value === id && <Highlight id={group} className="bg-card shadow-card" />}
+          <span className="relative">{label}</span>
+          {badge > 0 && <span className="relative flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-bone">{badge}</span>}
         </button>
       ))}
     </div>
@@ -59,7 +63,7 @@ export function TextButton({ className, ...props }) {
 }
 
 export function Card({ className, ...props }) {
-  return <div className={cn("overflow-hidden rounded-3xl bg-card", className)} {...props} />;
+  return <div className={cn("overflow-hidden rounded-3xl bg-card shadow-card", className)} {...props} />;
 }
 
 export function IconButton({ label, className, ...props }) {
@@ -82,9 +86,9 @@ export function Avatar({ src, name, className }) {
 
 export function EmptyState({ icon: Icon, title, text, children, className }) {
   return (
-    <div className={cn("flex flex-col items-center rounded-3xl bg-card px-6 py-10 text-center", className)}>
+    <div className={cn("flex flex-col items-center rounded-3xl bg-card shadow-card px-6 py-10 text-center", className)}>
       <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-sun text-char"><Icon className="h-6 w-6" /></span>
-      <h3 className="font-display text-2xl uppercase leading-tight">{title}</h3>
+      <h3 className="font-title text-[21px] leading-tight">{title}</h3>
       {text && <p className="mt-1.5 max-w-[17rem] text-[15px] text-muted-foreground">{text}</p>}
       {children && <div className="mt-5">{children}</div>}
     </div>

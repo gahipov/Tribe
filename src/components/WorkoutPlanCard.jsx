@@ -39,7 +39,7 @@ export default function WorkoutPlanCard({ plan }) {
   return (
     <div className="mx-3 rounded-3xl bg-sea p-5 text-bone">
       <p className="text-sm font-semibold text-bone/75">Workout plan · {planSize(plan)}</p>
-      <h3 className="mt-1 font-display text-[28px] uppercase leading-[1.1]">{plan.name}</h3>
+      <h3 className="mt-1 font-title text-[23px] leading-[1.15]">{plan.name}</h3>
       {plan.description && <p className="mt-1.5 line-clamp-2 text-[15px] text-bone/80">{plan.description}</p>}
       <ul className="mt-4 divide-y divide-white/10 border-y border-white/10">
         {days.slice(0, 4).map((day, i) => (

@@ -13,7 +13,7 @@ export default function MealRow({ meal, onOpen }) {
           {real === false && <span>· Processed</span>}
         </span>
       </span>
-      <span className="flex-shrink-0 font-display text-2xl tabular-nums">{Math.round(meal.protein_g || 0)} <span className="font-body text-sm font-semibold text-muted-foreground">g</span></span>
+      <span className="flex-shrink-0 font-title text-[21px] tabular-nums">{Math.round(meal.protein_g || 0)} <span className="text-sm font-semibold tracking-normal text-muted-foreground">g</span></span>
     </button>
   );
 }

@@ -1,3 +1,4 @@
+import { MotionConfig } from 'framer-motion';
 import { Toaster } from "@/components/ui/sonner"
 import { UploadProvider } from "@/lib/uploadContext"
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -7,7 +8,7 @@ import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import Onboarding from '@/components/Onboarding';
-import SunScene from '@/components/SunScene';
+import Sky from '@/components/Sky';
 import { TribeLogo } from '@/components/TribeLogo';
 import { Button } from '@/components/ui/button';
 import TourOverlay from "@/components/TourOverlay";
@@ -29,12 +30,12 @@ function Splash({ title, text, action, onAction }) {
   return (
     <div className="fixed inset-0 flex flex-col bg-sea text-bone">
       <div className="relative h-[60dvh] flex-shrink-0 overflow-hidden bg-primary">
-        <SunScene progress={0.35} sunX={195} className="absolute inset-0" />
+        <Sky progress={0.35} sunX={0.5} horizon={0.3} className="absolute inset-0" />
         <TribeLogo className="absolute inset-x-0 top-[22%] justify-center text-[72px]" dotClassName="bg-sun" />
       </div>
       {title && (
         <div className="mx-auto max-w-sm px-6 pt-4 text-center">
-          <h1 className="font-display text-[32px] uppercase leading-tight">{title}</h1>
+          <h1 className="font-title text-[26px] leading-tight">{title}</h1>
           <p className="mt-1.5 text-base text-bone/80">{text}</p>
           <Button variant="sun" size="lg" className="mt-6" onClick={onAction}>{action}</Button>
         </div>
@@ -106,20 +107,22 @@ function App() {
   // the appUrlOpen event themselves while the in-app browser is open.
 
   return (
+    <MotionConfig reducedMotion="user">
     <ErrorBoundary>
-      <AuthProvider>
-        <QueryClientProvider client={queryClientInstance}>
-          <Router>
-            <ErrorBoundary>
-              <UploadProvider>
-                <AuthenticatedApp />
-                <Toaster />
-              </UploadProvider>
-            </ErrorBoundary>
-          </Router>
-        </QueryClientProvider>
-      </AuthProvider>
-    </ErrorBoundary>
+        <AuthProvider>
+          <QueryClientProvider client={queryClientInstance}>
+            <Router>
+              <ErrorBoundary>
+                <UploadProvider>
+                  <AuthenticatedApp />
+                  <Toaster />
+                </UploadProvider>
+              </ErrorBoundary>
+            </Router>
+          </QueryClientProvider>
+        </AuthProvider>
+      </ErrorBoundary>
+    </MotionConfig>
   );
 }
 

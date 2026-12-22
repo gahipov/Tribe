@@ -7,7 +7,7 @@ import { Capacitor } from "@capacitor/core";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import SunScene from "@/components/SunScene";
+import Sky from "@/components/Sky";
 
 const PERKS = ["Body weight trends", "Progress photos"];
 
@@ -45,8 +45,8 @@ function UpgradeModal({ open, onClose }) {
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="pt-0 [&>div:first-child]:hidden">
-        <div className="relative -mx-5 h-44 flex-shrink-0 overflow-hidden rounded-t-[28px] bg-primary">
-          <SunScene progress={0.3} sunX={195} className="absolute inset-0" />
+        <div className="relative -mx-5 h-44 flex-shrink-0 overflow-hidden rounded-t-[26px]">
+          <Sky progress={0.35} sunX={0.5} className="absolute inset-0" />
         </div>
         <DialogHeader className="pr-0">
           <DialogTitle className="text-[34px]">Tribe Pro</DialogTitle>

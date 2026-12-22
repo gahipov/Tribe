@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { useLightStatusBar } from "@/hooks/useStatusBar";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import SunScene from "@/components/SunScene";
+import Sky from "@/components/Sky";
 import { TribeLogo } from "@/components/TribeLogo";
 import { proteinTarget } from "@/lib/nutrition";
 
@@ -75,8 +75,8 @@ export default function Onboarding({ onDone }) {
             <span className="absolute right-5 top-1/2 -translate-y-1/2 text-base font-semibold text-muted-foreground">kg</span>
           </div>
           {validWeight && (
-            <div className="mt-4 rounded-[28px] bg-embers p-6 text-center text-bone animate-in fade-in zoom-in-95">
-              <p className="font-display text-[64px] leading-none tabular-nums text-sun">{proteinTarget(weightKg)} g</p>
+            <div className="mt-4 rounded-[24px] bg-embers p-6 text-center text-bone animate-in fade-in zoom-in-95">
+              <p className="font-title text-[54px] leading-none tabular-nums text-sun">{proteinTarget(weightKg)} g</p>
               <p className="mt-2 text-base font-semibold">of protein a day</p>
             </div>
           )}
@@ -105,15 +105,15 @@ export default function Onboarding({ onDone }) {
   return (
     <div className="fixed inset-0 z-[80] flex flex-col bg-background">
       <div className="relative h-[34dvh] flex-shrink-0 overflow-hidden bg-primary text-bone">
-        <SunScene progress={0.2 + step * 0.25} className="absolute inset-0" />
+        <Sky progress={0.1 + step * 0.35} horizon={0.34} className="absolute inset-0" />
         <TribeLogo className="relative ml-5 text-3xl" dotClassName="bg-sun" style={{ marginTop: "calc(env(safe-area-inset-top) + 1.25rem)" }} />
       </div>
-      <div className="relative -mt-7 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-background">
+      <div className="relative -mt-7 flex min-h-0 flex-1 flex-col rounded-t-[26px] bg-background">
         <div className="mx-auto w-full max-w-lg flex-1 overflow-y-auto px-5 pt-7">
           <div className="flex gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={step + 1}>
             {steps.map((_, i) => <span key={i} className={cn("h-1.5 w-8 rounded-full transition-colors", i <= step ? "bg-primary" : "bg-char/10")} />)}
           </div>
-          <h1 className="mt-5 font-display text-[36px] uppercase leading-[1.08]">{title}</h1>
+          <h1 className="mt-5 font-title text-[30px] leading-[1.15]">{title}</h1>
           {text && <p className="mt-1.5 text-base text-muted-foreground">{text}</p>}
           <div className="py-6">{body}</div>
         </div>

@@ -4,6 +4,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { COURSES, useLessonsDone } from "@/lib/courses";
 import { tap } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
+import { Bar } from "@/components/Motion";
 import Lesson from "@/components/Lesson";
 import { Screen, ScreenHeader, Section } from "@/components/Screen";
 import { Button } from "@/components/ui/button";
@@ -31,12 +32,12 @@ export default function Learn() {
       <ScreenHeader title="Learn" />
 
       {next && (
-        <button onClick={() => setOpen(next)} className="flex w-full items-center gap-4 rounded-[28px] bg-sun p-5 text-left text-char transition active:scale-[0.98]">
+        <button onClick={() => setOpen(next)} className="flex w-full items-center gap-4 rounded-[24px] bg-card p-5 text-left shadow-card transition active:scale-[0.98]">
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold">{done.length ? "Keep going" : "Start here"} · {next.course.title}</span>
-            <span className="mt-1 block font-display text-[28px] uppercase leading-[1.1]">{next.lesson.title}</span>
+            <span className="block text-sm font-medium text-muted-foreground">{done.length ? "Keep going" : "Start here"} · {next.course.title}</span>
+            <span className="mt-1 block font-title text-[23px] leading-[1.15]">{next.lesson.title}</span>
           </span>
-          <span className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-full bg-char text-bone"><Play className="h-6 w-6 fill-current" /></span>
+          <span className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-full bg-primary text-bone"><Play className="h-6 w-6 fill-current" /></span>
         </button>
       )}
 
@@ -45,15 +46,13 @@ export default function Learn() {
           {COURSES.map((c) => {
             const finished = c.lessons.filter(isDone).length;
             return (
-              <button key={c.id} onClick={() => setOpen({ course: c, lesson: null })} className={cn("block w-full rounded-[28px] p-5 text-left transition active:scale-[0.98]", c.color)}>
+              <button key={c.id} onClick={() => setOpen({ course: c, lesson: null })} className={cn("course-cover block w-full rounded-[24px] p-5 text-left transition active:scale-[0.98]", c.color)}>
                 <span className="flex items-start justify-between gap-3">
-                  <span className="font-display text-[32px] uppercase leading-[1.05]">{c.title}</span>
+                  <span className="font-display text-[38px] uppercase leading-none">{c.title}</span>
                   <ChevronRight className="mt-1 h-6 w-6 flex-shrink-0" />
                 </span>
-                <span className="mt-1 block text-[15px] opacity-85">{c.about}</span>
-                <span className="mt-5 block h-1.5 overflow-hidden rounded-full bg-white/20">
-                  <span className="block h-full rounded-full bg-sun transition-all duration-500" style={{ width: `${(finished / c.lessons.length) * 100}%` }} />
-                </span>
+                <span className="mt-2 block text-[15px] opacity-85">{c.about}</span>
+                <span className="mt-6 block"><Bar share={finished / c.lessons.length} className="bg-sun" trackClassName="bg-white/20" /></span>
                 <span className="mt-2 block text-sm font-semibold">{finished} of {c.lessons.length} lessons done</span>
               </button>
             );

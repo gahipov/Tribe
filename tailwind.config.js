@@ -7,7 +7,15 @@ module.exports = {
   		borderRadius: {
   			lg: 'var(--radius)',
   			md: 'calc(var(--radius) - 2px)',
-  			sm: 'calc(var(--radius) - 4px)'
+  			sm: 'calc(var(--radius) - 4px)',
+  			'2xl': '14px',
+  			'3xl': '20px'
+  		},
+  		boxShadow: {
+  			card: '0 0 0 1px rgb(22 18 15 / 0.035), 0 1px 2px rgb(22 18 15 / 0.04), 0 8px 24px -12px rgb(22 18 15 / 0.12)'
+  		},
+  		transitionTimingFunction: {
+  			sheet: 'cubic-bezier(0.32, 0.72, 0, 1)'
   		},
   		colors: {
   			char: '#16120f',

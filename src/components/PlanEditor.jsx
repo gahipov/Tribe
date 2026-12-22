@@ -45,7 +45,7 @@ function DaySection({ day, index, onChange, onDelete }) {
   const setExercises = (exercises) => onChange({ ...day, exercises });
 
   return (
-    <div className="rounded-3xl bg-card p-4">
+    <div className="rounded-3xl bg-card shadow-card p-4">
       <div className="flex items-center gap-1">
         <button aria-expanded={expanded} onClick={() => setExpanded((e) => !e)} className="flex h-11 flex-1 items-center gap-2 text-left text-base font-bold">
           Day {index + 1}
@@ -164,13 +164,13 @@ export default function PlanEditor({ open, onClose, editPlan = null }) {
     <div className="fixed inset-0 z-[60] flex flex-col bg-background" style={{ paddingTop: "env(safe-area-inset-top)" }}>
       <div className="mx-auto flex w-full max-w-lg flex-shrink-0 items-center justify-between gap-2 px-3 py-2">
         <IconButton label="Close" onClick={onClose}><X /></IconButton>
-        <h1 className="font-display text-2xl uppercase leading-none">{editPlan ? "Edit plan" : "New plan"}</h1>
+        <h1 className="font-title text-[21px] leading-none">{editPlan ? "Edit plan" : "New plan"}</h1>
         <Button size="sm" onClick={() => saveMutation.mutate()} disabled={!name.trim() || saveMutation.isPending}>Save</Button>
       </div>
 
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-lg space-y-3 px-5 pt-3" style={{ paddingBottom: "max(2rem, env(safe-area-inset-bottom))" }}>
-          <div className="space-y-4 rounded-3xl bg-card p-4">
+          <div className="space-y-4 rounded-3xl bg-card shadow-card p-4">
             <div>
               <Label htmlFor="plan-name">Plan name</Label>
               <Input id="plan-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Upper and lower, 4 days" />

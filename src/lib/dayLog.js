@@ -5,12 +5,12 @@ export const WATER_STEPS = 4; // half a litre each
 
 // The daily Tribe. Training is left out, so a rest day can still be fully locked in.
 export const HABITS = [
-  { id: "sun", label: "Morning sun", icon: Sun, color: "bg-sun text-char" },
-  { id: "sleep", label: "7 to 8 hours of sleep", icon: Moon, color: "bg-char text-bone" },
-  { id: "protein", label: "Protein target", icon: Drumstick, color: "bg-primary text-bone" },
-  { id: "food", label: "Real food only", icon: Leaf, color: "bg-leaf text-bone" },
-  { id: "steps", label: "15,000 steps", icon: Footprints, color: "bg-embers text-bone" },
-  { id: "water", label: "2 litres of water", icon: Droplet, color: "bg-sea text-bone" },
+  { id: "sun", label: "Morning sun", icon: Sun },
+  { id: "sleep", label: "7 to 8 hours sleep", icon: Moon },
+  { id: "protein", label: "Protein", icon: Drumstick },
+  { id: "food", label: "Real food only", icon: Leaf },
+  { id: "steps", label: "15,000 steps", icon: Footprints },
+  { id: "water", label: "Water", icon: Droplet },
 ];
 
 const KEEP_DAYS = 60;

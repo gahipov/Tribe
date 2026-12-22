@@ -119,7 +119,7 @@ export default function FeedPost({ post, onOpenComments, onOpenShare, onBlock })
   const isPlan = post.post_type === "workout_plan" && post.plan_data;
 
   return (
-    <article className="overflow-hidden rounded-[28px] bg-card">
+    <article className="overflow-hidden rounded-[24px] bg-card shadow-card">
       <header className="flex items-center gap-3 py-3 pl-4 pr-2">
         <Avatar src={post.author_image} name={post.author_name} />
         <div className="min-w-0 flex-1">

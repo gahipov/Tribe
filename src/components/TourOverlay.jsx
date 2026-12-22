@@ -61,8 +61,8 @@ export default function TourOverlay({ onDone }) {
   const overlay = (
     <div role="dialog" aria-label={stop.title} className="fixed inset-0 z-[90] animate-in fade-in duration-300">
       <div className="absolute inset-0 bg-char/70 transition-[clip-path] duration-300" style={{ clipPath: buildClipPath(rect, 2) }} />
-      <div className="absolute inset-x-5 mx-auto max-w-md rounded-[28px] bg-card p-5 shadow-2xl" style={!rect ? { bottom: "40%" } : rect.top < window.innerHeight / 2 ? { top: rect.bottom + 16 } : { bottom: window.innerHeight - rect.top + 16 }}>
-        <h2 className="font-display text-[28px] uppercase leading-tight">{stop.title}</h2>
+      <div className="absolute inset-x-5 mx-auto max-w-md rounded-[24px] bg-card shadow-card p-5 shadow-2xl" style={!rect ? { bottom: "40%" } : rect.top < window.innerHeight / 2 ? { top: rect.bottom + 16 } : { bottom: window.innerHeight - rect.top + 16 }}>
+        <h2 className="font-title text-[23px] leading-tight">{stop.title}</h2>
         <p className="mt-1 text-base text-muted-foreground">{stop.desc}</p>
         <div className="mt-5 flex items-center justify-between">
           <div className="flex gap-1.5" aria-label={`${step + 1} of ${stops.length}`}>
