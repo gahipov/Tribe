@@ -1,0 +1,87 @@
+import { useState } from "react";
+import { differenceInCalendarDays, format, isSameYear } from "date-fns";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+const asDate = (m) => new Date(`${m.date}T12:00:00`);
+const dayLabel = (m) => format(asDate(m), isSameYear(asDate(m), new Date()) ? "d MMM" : "d MMM yyyy");
+
+function gap(before, after) {
+  const days = differenceInCalendarDays(asDate(after), asDate(before));
+  const weeks = Math.round(days / 7);
+  const time = days < 14 ? `${days} ${days === 1 ? "day" : "days"}` : `${weeks} weeks`;
+  if (!before.weight_kg || !after.weight_kg) return time;
+  const kg = Math.round((after.weight_kg - before.weight_kg) * 10) / 10;
+  return `${time}, ${kg === 0 ? "same weight" : `${kg > 0 ? "+" : ""}${kg} kg`}`;
+}
+
+function Compare({ photos, start }) {
+  const [pair, setPair] = useState(start); // the dates on the left and on the right
+  const [side, setSide] = useState(0);
+  const shown = pair.map((date) => photos.find((p) => p.date === date));
+  const [before, after] = [...shown].sort((a, b) => a.date.localeCompare(b.date));
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{before.date === after.date ? "Your progress" : gap(before, after)}</DialogTitle>
+      </DialogHeader>
+      <div className="grid grid-cols-2 gap-2">
+        {shown.map((p, i) => (
+          <button key={i} aria-pressed={side === i} aria-label={`${i === 0 ? "Left" : "Right"} photo, ${dayLabel(p)}. Tap to change it.`} onClick={() => setSide(i)} className="text-left">
+            <img src={p.photo_url} alt="" className={cn("aspect-[3/4] w-full rounded-3xl object-cover ring-offset-2 ring-offset-card", side === i && "ring-[3px] ring-primary")} />
+            <span className="mt-2 block text-[15px] font-bold">{dayLabel(p)}</span>
+            {p.weight_kg > 0 && <span className="block text-sm tabular-nums text-muted-foreground">{p.weight_kg} kg</span>}
+          </button>
+        ))}
+      </div>
+      <div>
+        <p className="text-sm font-semibold">Pick the {side === 0 ? "left" : "right"} photo</p>
+        <div className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5">
+          {photos.map((p) => (
+            <button key={p.date} aria-pressed={pair[side] === p.date} aria-label={dayLabel(p)} onClick={() => setPair(pair.map((d, i) => (i === side ? p.date : d)))} className="w-16 flex-shrink-0">
+              <img src={p.photo_url} alt="" loading="lazy" className={cn("aspect-[3/4] w-full rounded-xl object-cover transition-opacity", pair[side] !== p.date && "opacity-50")} />
+              <span className="mt-1 block text-center text-xs font-medium text-muted-foreground">{dayLabel(p)}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
+// `photos` are body measurements that have a photo, newest first
+export default function ProgressPhotos({ photos }) {
+  const [open, setOpen] = useState(null); // the two dates to start with
+  if (!photos.length) return null;
+  const oldest = photos[photos.length - 1].date;
+  const view = photos.find((p) => p.date === open?.[1]);
+
+  return (
+    <div className="mt-4">
+      <div className="-mx-5 flex gap-2 overflow-x-auto px-5">
+        {photos.map((p) => (
+          <button key={p.date} aria-label={`Open your photo from ${dayLabel(p)}`} onClick={() => setOpen(p.date === oldest ? [oldest, photos[0].date] : [oldest, p.date])} className="w-24 flex-shrink-0 text-left transition active:scale-95">
+            <img src={p.photo_url} alt="" loading="lazy" className="aspect-[3/4] w-full rounded-2xl object-cover" />
+            <span className="mt-1 block text-[13px] font-medium text-muted-foreground">{dayLabel(p)}</span>
+          </button>
+        ))}
+      </div>
+      {photos.length > 1 && <Button variant="secondary" size="sm" className="mt-3 w-full" onClick={() => setOpen([oldest, photos[0].date])}>Compare first and latest</Button>}
+      <Dialog open={!!open} onOpenChange={(o) => { if (!o) setOpen(null); }}>
+        <DialogContent>
+          {view && (photos.length > 1
+            ? <Compare photos={photos} start={open} />
+            : (
+              <>
+                <DialogHeader><DialogTitle>{dayLabel(view)}</DialogTitle></DialogHeader>
+                <img src={view.photo_url} alt="Your progress photo" className="w-full rounded-3xl" />
+                <p className="text-[15px] text-muted-foreground">Add another photo in a week or two to compare them side by side.</p>
+              </>
+            ))}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

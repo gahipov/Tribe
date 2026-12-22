@@ -11,6 +11,7 @@ import { restorePurchases, isNative } from "@/lib/revenueCat";
 import { DEFAULT_PROTEIN_GOAL, localDate } from "@/lib/nutrition";
 import { WEEKLY_MINIMUM, weekStreak, workoutsThisWeek } from "@/lib/workouts";
 import { cn } from "@/lib/utils";
+import ProgressPhotos from "@/components/ProgressPhotos";
 import { ProBadge, useUpgradeModal } from "@/components/PremiumGate";
 import { Avatar, Card, Confirm, IconButton, Loading, Screen, ScreenHeader, Section } from "@/components/Screen";
 import { Button } from "@/components/ui/button";
@@ -84,21 +85,19 @@ export default function Profile() {
   const logWeightMutation = useMutation({
     mutationFn: async ({ kg, photoFile }) => {
       const today = localDate();
-      let photo_url = null;
+      let photo_url;
+      let photoFailed = false;
       if (photoFile) {
-        try {
-          const ext = photoFile.name.split(".").pop();
-          const path = `weight/${user.id}/${today}.${ext}`;
-          const { error: upErr } = await supabase.storage.from("body-photos").upload(path, photoFile, { upsert: true });
-          if (!upErr) {
-            const { data } = supabase.storage.from("body-photos").getPublicUrl(path);
-            photo_url = data.publicUrl;
-          }
-        } catch { /* photo upload failed — log weight anyway */ }
+        const ext = photoFile.name.split(".").pop();
+        const path = `weight/${user.id}/${today}.${ext}`;
+        const { error: upErr } = await supabase.storage.from("body-photos").upload(path, photoFile, { upsert: true }).catch((error) => ({ error }));
+        if (upErr) photoFailed = true;
+        else photo_url = supabase.storage.from("body-photos").getPublicUrl(path).data.publicUrl;
       }
-      const { error } = await supabase.from('body_measurements').upsert({ user_id: user.id, date: today, weight_kg: kg, photo_url }, { onConflict: 'user_id,date' });
+      // Leave photo_url out when there's no new photo, so a second weigh-in keeps the first one's photo
+      const { error } = await supabase.from('body_measurements').upsert({ user_id: user.id, date: today, weight_kg: kg, ...(photo_url && { photo_url }) }, { onConflict: 'user_id,date' });
       if (error) throw error;
-      return { date: today, weight_kg: kg, photo_url };
+      if (photoFailed) toast.error("Your weight is saved, but the photo didn't upload. Try it again.");
     },
     onMutate: async ({ kg }) => {
       await queryClient.cancelQueries({ queryKey: ["body-measurements"] });
@@ -106,7 +105,7 @@ export default function Profile() {
       const today = localDate();
       queryClient.setQueryData(["body-measurements"], (old = []) => {
         const filtered = old.filter(m => m.date !== today);
-        return [{ user_id: user.id, date: today, weight_kg: kg }, ...filtered];
+        return [{ ...old.find(m => m.date === today), user_id: user.id, date: today, weight_kg: kg }, ...filtered];
       });
       setWeightInput("");
       setWeightPhoto(null);
@@ -268,16 +267,7 @@ export default function Profile() {
                 </ResponsiveContainer>
               </div>
             )}
-            {photos.length > 0 && (
-              <div className="-mx-5 mt-4 flex gap-2 overflow-x-auto px-5">
-                {photos.map(m => (
-                  <figure key={m.date} className="w-24 flex-shrink-0">
-                    <a href={m.photo_url} target="_blank" rel="noopener noreferrer"><img src={m.photo_url} alt={`Progress photo, ${shortDate(m.date)}`} loading="lazy" className="aspect-[3/4] w-full rounded-2xl object-cover" /></a>
-                    <figcaption className="mt-1 text-[13px] font-medium text-muted-foreground">{shortDate(m.date)}</figcaption>
-                  </figure>
-                ))}
-              </div>
-            )}
+            <ProgressPhotos photos={photos} />
             <div className="mt-5 flex gap-2">
               <Input aria-label="Today's weight in kilograms" value={weightInput} onChange={e => setWeightInput(e.target.value)} placeholder="Today's kg" type="number" inputMode="decimal" className="min-w-0 flex-1" />
               <label className={cn("relative flex h-[52px] w-[52px] flex-shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl", weightPhoto ? "" : "bg-secondary")}>
