@@ -6,6 +6,8 @@ import { Camera, ChevronLeft, ChevronRight, Loader2, Scale, Settings } from "luc
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 import { supabase } from "@/api/supabaseClient";
+import { mediaMessage, preparePhoto } from "@/lib/media";
+import PhotoInput from "@/components/PhotoInput";
 import { saveRow } from "@/lib/offline";
 import { useBodyMeasurements, useWorkouts } from "@/hooks/useTribeData";
 import { useAuth } from "@/lib/AuthContext";
@@ -37,6 +39,9 @@ function RowLink({ href, children }) {
   return <a href={href} target="_blank" rel="noopener noreferrer" className={row}>{children}<ChevronRight className="h-5 w-5 text-muted-foreground" /></a>;
 }
 
+// A replaced photo keeps its address, so the version stops the phone showing the old one
+const freshUrl = (bucket, path) => `${supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl}?v=${Date.now()}`;
+
 export default function Profile() {
   const { user, logout, deleteAccount, updateProfile, isPremium, refreshPremiumRC } = useAuth();
   const navigate = useNavigate();
@@ -51,6 +56,7 @@ export default function Profile() {
   const [form, setForm] = useState({ full_name: "", bio: "", city: "", gym_name: "", fitness_interests: "" });
   const [goals, setGoals] = useState({ protein_goal: DEFAULT_PROTEIN_GOAL });
   const [weightInput, setWeightInput] = useState("");
+  const [avatarBusy, setAvatarBusy] = useState(false);
   const [weightPhoto, setWeightPhoto] = useState(null); // { file, previewUrl }
   const queryClient = useQueryClient();
   const { openUpgrade, upgradeModal } = useUpgradeModal();
@@ -91,11 +97,10 @@ export default function Profile() {
       let photo_url;
       let photoFailed = false;
       if (photoFile) {
-        const ext = photoFile.name.split(".").pop();
-        const path = `weight/${user.id}/${today}.${ext}`;
+        const path = `weight/${user.id}/${today}.jpg`;
         const { error: upErr } = await supabase.storage.from("body-photos").upload(path, photoFile, { upsert: true }).catch((error) => ({ error }));
         if (upErr) photoFailed = true;
-        else photo_url = supabase.storage.from("body-photos").getPublicUrl(path).data.publicUrl;
+        else photo_url = freshUrl("body-photos", path);
       }
       // Leave photo_url out when there's no new photo, so a second weigh-in keeps the first one's photo
       await saveRow({ table: "body_measurements", userId: user.id, type: "upsert", row: { date: today, weight_kg: kg, ...(photo_url && { photo_url }) } });
@@ -167,15 +172,29 @@ export default function Profile() {
     return isNowPremium;
   };
 
-  const handleImageUpload = async (e) => {
-    const file = e.target.files?.[0]; if (!file) return;
-    const ext = file.name.split('.').pop();
-    const path = user.id + '/avatar.' + ext;
-    const { error } = await supabase.storage.from('media').upload(path, file, { upsert: true });
-    if (error) { toast.error("Couldn't upload that photo. Try again."); return; }
-    const { data: { publicUrl } } = supabase.storage.from('media').getPublicUrl(path);
-    await updateProfile({ profile_image: publicUrl });
-    toast.success("Photo updated");
+  const handleImageUpload = async (picked) => {
+    setAvatarBusy(true);
+    try {
+      const path = `${user.id}/avatar.jpg`;
+      const { error } = await supabase.storage.from("media").upload(path, await preparePhoto(picked, 640), { upsert: true });
+      if (error) throw error;
+      const { error: profileError } = await updateProfile({ profile_image: freshUrl("media", path) });
+      if (profileError) throw profileError;
+      toast.success("Photo updated");
+    } catch (error) {
+      toast.error(mediaMessage(error, "Couldn't upload that photo. Try again."));
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
+  const pickWeightPhoto = async (picked) => {
+    try {
+      const file = await preparePhoto(picked);
+      setWeightPhoto({ file, previewUrl: URL.createObjectURL(file) });
+    } catch (error) {
+      toast.error(mediaMessage(error));
+    }
   };
 
   if (!user) return <Loading />;
@@ -198,11 +217,10 @@ export default function Profile() {
       <ScreenHeader title="Me"><IconButton label="Settings" className="bg-secondary" onClick={() => setSettingsOpen(true)}><Settings /></IconButton></ScreenHeader>
 
       <div className="flex items-center gap-4">
-        <label className="relative flex-shrink-0 cursor-pointer">
+        <PhotoInput label="Change your photo" front onFile={handleImageUpload} className="relative flex-shrink-0 cursor-pointer">
           <Avatar src={user.profile_image} name={name} className="h-20 w-20 text-3xl" />
-          <span className="absolute -bottom-0.5 -right-0.5 flex h-8 w-8 items-center justify-center rounded-full border-[3px] border-background bg-char text-bone"><Camera className="h-3.5 w-3.5" /></span>
-          <input type="file" accept="image/*" aria-label="Change your photo" className="sr-only" onChange={handleImageUpload} />
-        </label>
+          <span className="absolute -bottom-0.5 -right-0.5 flex h-8 w-8 items-center justify-center rounded-full border-[3px] border-background bg-char text-bone">{avatarBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}</span>
+        </PhotoInput>
         <div className="min-w-0 flex-1">
           <h2 className="flex items-center gap-2 text-xl font-bold leading-tight"><span className="truncate">{name}</span>{isPremium && <ProBadge />}</h2>
           {place && <p className="truncate text-[15px] text-muted-foreground">{place}</p>}
@@ -262,14 +280,9 @@ export default function Profile() {
             <ProgressPhotos photos={photos} />
             <div className="mt-5 flex gap-2">
               <Input aria-label="Today's weight in kilograms" value={weightInput} onChange={e => setWeightInput(e.target.value)} placeholder="Today's kg" type="number" inputMode="decimal" className="min-w-0 flex-1" />
-              <label className={cn("relative flex h-[52px] w-[52px] flex-shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl", weightPhoto ? "" : "bg-secondary")}>
+              <PhotoInput label="Add a progress photo" onFile={pickWeightPhoto} className={cn("relative flex h-[52px] w-[52px] flex-shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl", weightPhoto ? "" : "bg-secondary")}>
                 {weightPhoto ? <img src={weightPhoto.previewUrl} alt="Your new progress photo" className="h-full w-full object-cover" /> : <Camera className="h-5 w-5" />}
-                <input type="file" accept="image/*" aria-label="Add a progress photo" className="sr-only" onChange={e => {
-                  const f = e.target.files?.[0];
-                  if (f) setWeightPhoto({ file: f, previewUrl: URL.createObjectURL(f) });
-                  e.target.value = "";
-                }} />
-              </label>
+              </PhotoInput>
               <Button className="h-[52px]" onClick={() => logWeightMutation.mutate({ kg: parseFloat(weightInput), photoFile: weightPhoto?.file })} disabled={!(parseFloat(weightInput) > 0) || logWeightMutation.isPending}>Log</Button>
             </div>
             {weightPhoto && <button onClick={() => setWeightPhoto(null)} className="mt-1 h-10 text-sm font-semibold text-primary">Remove photo</button>}
@@ -288,7 +301,7 @@ export default function Profile() {
           <div className="grid grid-cols-3 gap-1.5 overflow-hidden rounded-3xl">
             {mediaPosts.map(p => (
               <div key={p.id} className="aspect-square bg-secondary">
-                {p.media_type === "video" ? <video src={p.media_url} className="h-full w-full object-cover" preload="metadata" /> : <img src={p.media_url} alt="" loading="lazy" className="h-full w-full object-cover" />}
+                {p.media_type === "video" ? <video src={`${p.media_url}#t=0.001`} playsInline muted className="h-full w-full object-cover" preload="metadata" /> : <img src={p.media_url} alt="" loading="lazy" className="h-full w-full object-cover" />}
               </div>
             ))}
           </div>

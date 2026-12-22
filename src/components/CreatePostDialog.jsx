@@ -1,132 +1,131 @@
-import { useState, useRef } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { Plus, X, Image } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Camera, Image, Loader2, Plus, Video, X } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/api/supabaseClient";
 import { useAuth } from "@/lib/AuthContext";
-import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { useUpload } from "@/lib/uploadContext";
+import { fileEnding, isNative, isVideo, MAX_VIDEO_SECONDS, mediaMessage, prepareMedia, recordVideo, takePhoto } from "@/lib/media";
+import { newId } from "@/lib/offline";
 import { createTusUpload, getPublicUrl } from "@/lib/tusUpload";
+import { useUpload } from "@/lib/uploadContext";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 
-const MAX_VIDEO_DURATION = 30; // seconds
-const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
+const ALREADY_SAVED = "23505"; // an earlier try got through, but its answer was lost
 
-function checkVideoDuration(file) {
-  return new Promise((resolve, reject) => {
-    const video = document.createElement("video");
-    video.preload = "metadata";
-    video.onloadedmetadata = () => {
-      URL.revokeObjectURL(video.src);
-      resolve(video.duration);
-    };
-    video.onerror = () => reject(new Error("Could not read video metadata"));
-    video.src = URL.createObjectURL(file);
-  });
+const SOURCES = [
+  { label: "Photo", icon: Camera, accept: "image/*", open: takePhoto },
+  { label: "Video", icon: Video, accept: "video/*", open: recordVideo },
+  { label: "Library", icon: Image, accept: "image/*,video/*" },
+];
+
+const tile = "flex h-[84px] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl bg-secondary text-sm font-semibold transition active:scale-95";
+
+// In the app, Photo and Video open the phone's own camera. In a browser, a file input does.
+function Source({ label, icon: Icon, accept, open, onFile }) {
+  const inside = <><Icon className="h-6 w-6" strokeWidth={1.8} />{label}</>;
+  const shoot = async () => {
+    try {
+      const file = await open();
+      if (file) onFile(file);
+    } catch (error) {
+      toast.error(mediaMessage(error));
+    }
+  };
+  if (open && isNative) return <button type="button" className={tile} onClick={shoot}>{inside}</button>;
+  return (
+    <label className={tile}>
+      {inside}
+      <input type="file" accept={accept} capture={open ? "environment" : undefined} aria-label={label} className="sr-only" onChange={(e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (file) onFile(file);
+      }} />
+    </label>
+  );
 }
 
 export default function CreatePostDialog() {
   const [open, setOpen] = useState(false);
   const [content, setContent] = useState("");
-  const [mediaFile, setMediaFile] = useState(null);
-  const [mediaPreview, setMediaPreview] = useState(null);
-  const [mediaType, setMediaType] = useState("image");
-  const fileInputRef = useRef(null);
+  const [media, setMedia] = useState(null); // { file, video, preview }
+  const [busy, setBusy] = useState(null); // "reading" | "posting"
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const { startUpload, onUploadProgress, onSuccess, onError } = useUpload();
+  const { status, startUpload, onUploadProgress, onSuccess, onError } = useUpload();
 
-  const handleFileChange = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  useEffect(() => () => { if (media) URL.revokeObjectURL(media.preview); }, [media]);
 
-    if (file.type.startsWith("video/")) {
-      try {
-        const duration = await checkVideoDuration(file);
-        if (duration > MAX_VIDEO_DURATION) {
-          toast.error("Videos must be 30 seconds or less.");
-          if (fileInputRef.current) fileInputRef.current.value = "";
-          return;
-        }
-      } catch {
-        toast.error("Could not read video. Try another file.");
-        return;
-      }
-      setMediaType("video");
-    } else {
-      setMediaType("image");
+  const addFile = async (picked) => {
+    setBusy("reading");
+    try {
+      const file = await prepareMedia(picked);
+      setMedia({ file, video: isVideo(file), preview: URL.createObjectURL(file) });
+    } catch (error) {
+      toast.error(mediaMessage(error));
+    } finally {
+      setBusy(null);
     }
-
-    setMediaFile(file);
-    const reader = new FileReader();
-    reader.onload = (ev) => setMediaPreview(ev.target.result);
-    reader.readAsDataURL(file);
   };
 
-  const clearMedia = () => {
-    setMediaFile(null);
-    setMediaPreview(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  };
-
-  const handlePost = async () => {
-    if (!content && !mediaFile) return;
-
-    if (mediaFile && mediaFile.size > MAX_FILE_SIZE) {
-      toast.error("File is too large (max 50MB).");
-      return;
-    }
-
-    const ext = mediaFile ? (mediaType === "video" ? mediaFile.name.split(".").pop() || "mp4" : mediaFile.name.split(".").pop()) : null;
-    const objectPath = mediaFile ? `${user.id}/${Date.now()}.${ext}` : null;
-    const media_url = objectPath ? getPublicUrl(objectPath) : null;
-
-    // Close dialog immediately
+  const reset = () => {
     setOpen(false);
     setContent("");
-    setMediaFile(null);
-    setMediaPreview(null);
+    setMedia(null);
+  };
 
-    if (!mediaFile) {
-      // Text-only post — insert directly
-      const { error } = await supabase.from("posts").insert({
-        content,
-        media_url: null,
-        media_type: null,
-        user_id: user.id,
-        author_name: user.full_name || "Tribe member",
-        author_image: user.profile_image || "",
-      });
-      if (error) toast.error("Couldn't post that. Try again.");
-      else {
-        queryClient.invalidateQueries({ queryKey: ["posts"] });
-        toast.success("Posted");
-      }
-      return;
-    }
-
-    // Start background TUS upload — insert post row only after upload succeeds
-    const { start } = createTusUpload(mediaFile, objectPath, {
-      onProgress: onUploadProgress,
-      onSuccess: async () => {
-        const { error: insertError } = await supabase.from("posts").insert({
-          content,
-          media_url,
-          media_type: mediaType,
-          user_id: user.id,
-          author_name: user.full_name || "Tribe member",
-          author_image: user.profile_image || "",
-        });
-        if (insertError) {
-          onError(new Error("Failed to save post"));
-        } else {
-          onSuccess();
-        }
-      },
-      onError,
+  const savePost = async (fields) => {
+    const { error } = await supabase.from("posts").insert({
+      content: content.trim(),
+      media_url: null,
+      media_type: null,
+      user_id: user.id,
+      author_name: user.full_name || "Tribe member",
+      author_image: user.profile_image || "",
+      ...fields,
     });
-    startUpload(start);
+    if (error && error.code !== ALREADY_SAVED) throw error;
+  };
+
+  const postText = async () => {
+    setBusy("posting");
+    try {
+      await savePost({ id: newId() });
+      queryClient.invalidateQueries({ queryKey: ["posts"] });
+      toast.success("Posted");
+      reset();
+    } catch {
+      toast.error("Couldn't post that. Try again.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // Uploads in the background, then adds the post. A retry carries on from where it stopped.
+  const postMedia = () => {
+    const { file, video } = media;
+    const id = newId();
+    const path = `${user.id}/${id}.${fileEnding(file)}`;
+    let uploaded = false;
+    const finish = async () => {
+      uploaded = true;
+      try {
+        await savePost({ id, media_url: getPublicUrl(path), media_type: video ? "video" : "image" });
+        onSuccess();
+      } catch (error) {
+        onError(error);
+      }
+    };
+    const upload = createTusUpload(file, path, { onProgress: onUploadProgress, onSuccess: finish, onError });
+    startUpload(() => (uploaded ? finish() : upload.start()));
+    reset();
+  };
+
+  const handlePost = () => {
+    if (!media) return postText();
+    if (status === "uploading" || status === "error") return toast.info("Your last post is still uploading. Give it a moment.");
+    return postMedia();
   };
 
   return (
@@ -137,21 +136,24 @@ export default function CreatePostDialog() {
       <DialogContent>
         <DialogHeader><DialogTitle>Share with the tribe</DialogTitle></DialogHeader>
         <Textarea aria-label="Your post" placeholder="What did you do today?" value={content} onChange={(e) => setContent(e.target.value)} className="min-h-[120px]" />
-        {mediaPreview ? (
-          <div className="relative overflow-hidden rounded-3xl">
-            {mediaType === "video"
-              ? <video src={mediaPreview} className="max-h-72 w-full object-cover" controls playsInline />
-              : <img src={mediaPreview} alt="" className="max-h-72 w-full object-cover" />}
-            <button onClick={clearMedia} aria-label="Remove" className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-char/70 text-bone"><X className="h-5 w-5" /></button>
+        {media ? (
+          <div className="relative overflow-hidden rounded-3xl bg-char">
+            {media.video
+              ? <video src={`${media.preview}#t=0.001`} className="max-h-80 w-full object-contain" controls playsInline preload="metadata" />
+              : <img src={media.preview} alt="Your photo" className="max-h-80 w-full object-contain" />}
+            <button onClick={() => setMedia(null)} aria-label="Remove" className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-char/70 text-bone"><X className="h-5 w-5" /></button>
           </div>
+        ) : busy === "reading" ? (
+          <div role="status" aria-label="Opening your file" className="flex h-[84px] items-center justify-center rounded-2xl bg-secondary"><Loader2 className="h-6 w-6 animate-spin" /></div>
         ) : (
-          <label className="flex h-24 cursor-pointer items-center justify-center gap-3 rounded-3xl border-[1.5px] border-dashed border-char/20 active:bg-secondary">
-            <Image className="h-6 w-6 text-primary" />
-            <span><span className="block text-[15px] font-semibold">Add a photo or video</span><span className="block text-[13px] text-muted-foreground">Videos up to 30 seconds</span></span>
-            <input ref={fileInputRef} type="file" accept="image/*,video/*" className="hidden" onChange={handleFileChange} />
-          </label>
+          <div>
+            <div className="grid grid-cols-3 gap-2">
+              {SOURCES.map((source) => <Source key={source.label} {...source} onFile={addFile} />)}
+            </div>
+            <p className="mt-2 text-[13px] text-muted-foreground">Videos up to {MAX_VIDEO_SECONDS} seconds.</p>
+          </div>
         )}
-        <Button size="lg" onClick={handlePost} disabled={!content.trim() && !mediaFile}>Post</Button>
+        <Button size="lg" onClick={handlePost} disabled={!!busy || (!content.trim() && !media)}>{busy === "posting" && <Loader2 className="animate-spin" />}Post</Button>
       </DialogContent>
     </Dialog>
   );

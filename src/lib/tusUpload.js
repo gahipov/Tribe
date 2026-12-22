@@ -3,69 +3,46 @@ import { supabase } from "@/api/supabaseClient";
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const BUCKET = "media";
-const CHUNK_SIZE = 6 * 1024 * 1024; // 6MB — Supabase requirement
+const CHUNK_SIZE = 6 * 1024 * 1024; // the size Supabase requires
 
-/**
- * Creates a TUS upload for a file to Supabase resumable storage.
- * Returns { start, abort } — call start() to begin or resume.
- *
- * @param {File|Blob} file
- * @param {string} objectPath  e.g. "userId/timestamp.mp4"
- * @param {{ onProgress, onSuccess, onError }} callbacks
- */
+// An upload to the media bucket that can stop and carry on. Call start() to begin, and again to resume.
 export function createTusUpload(file, objectPath, { onProgress, onSuccess, onError }) {
-  let uploadInstance = null;
+  const upload = new tus.Upload(file, {
+    endpoint: `${SUPABASE_URL}/storage/v1/upload/resumable`,
+    retryDelays: [0, 3000, 5000, 10000, 20000],
+    chunkSize: CHUNK_SIZE,
+    headers: { "x-upsert": "true" },
+    metadata: {
+      bucketName: BUCKET,
+      objectName: objectPath,
+      contentType: file.type || "application/octet-stream",
+      cacheControl: "31536000",
+    },
+    // By path, so posting the same file twice doesn't pick up the first upload
+    fingerprint: async () => `tribe-${objectPath}`,
+    removeFingerprintOnSuccess: true,
+    // Asked for on every request, because a slow upload can outlive one sign-in token
+    onBeforeRequest: async (request) => {
+      const { data: { session } } = await supabase.auth.getSession();
+      request.setHeader("authorization", `Bearer ${session?.access_token}`);
+    },
+    onProgress: (sent, total) => onProgress(Math.round((sent / total) * 100)),
+    onSuccess: () => onSuccess(),
+    onError,
+  });
 
-  async function start() {
-    const { data: { session } } = await supabase.auth.getSession();
-    const token = session?.access_token;
-
-    uploadInstance = new tus.Upload(file, {
-      endpoint: `${SUPABASE_URL}/storage/v1/upload/resumable`,
-      retryDelays: [0, 3000, 5000, 10000, 20000],
-      chunkSize: CHUNK_SIZE,
-      allowedFileTypes: ["image/*", "video/*"],
-      headers: {
-        authorization: `Bearer ${token}`,
-        "x-upsert": "true",
-      },
-      metadata: {
-        bucketName: BUCKET,
-        objectName: objectPath,
-        contentType: file.type,
-        cacheControl: "3600",
-      },
-      onProgress(bytesUploaded, bytesTotal) {
-        const pct = Math.round((bytesUploaded / bytesTotal) * 100);
-        onProgress?.(pct);
-      },
-      onSuccess() {
-        onSuccess?.();
-      },
-      onError(err) {
-        onError?.(err);
-      },
-    });
-
-    const previous = await uploadInstance.findPreviousUploads();
-    if (previous.length > 0) {
-      uploadInstance.resumeFromPreviousUpload(previous[0]);
+  const start = async () => {
+    try {
+      const [previous] = await upload.findPreviousUploads();
+      if (previous) upload.resumeFromPreviousUpload(previous);
+      upload.start();
+    } catch (error) {
+      onError(error);
     }
-
-    uploadInstance.start();
-  }
-
-  function abort() {
-    uploadInstance?.abort();
-  }
-
-  return { start, abort };
+  };
+  return { start };
 }
 
-/**
- * Returns the Supabase public URL for an object path in the media bucket.
- */
 export function getPublicUrl(objectPath) {
-  const { data: { publicUrl } } = supabase.storage.from(BUCKET).getPublicUrl(objectPath);
-  return publicUrl;
+  return supabase.storage.from(BUCKET).getPublicUrl(objectPath).data.publicUrl;
 }

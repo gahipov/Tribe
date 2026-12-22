@@ -1,4 +1,4 @@
-import { Heart, MessageCircle, Share2, MapPin, Play, Trash2, Flag, UserX, MoreHorizontal } from "lucide-react";
+import { Heart, MessageCircle, Share2, MapPin, Play, Trash2, Flag, UserX, MoreHorizontal, Volume2, VolumeX } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import moment from "moment";
 import { useQueryClient } from "@tanstack/react-query";
@@ -10,6 +10,10 @@ import { cn } from "@/lib/utils";
 import { Avatar, Confirm, IconButton } from "@/components/Screen";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import WorkoutPlanCard from "@/components/WorkoutPlanCard";
+
+// Videos start silent, so scrolling the feed never stops the music you train to.
+// Turning the sound on counts for the videos after it too.
+let soundOn = false;
 
 const REPORT_REASONS = ["Spam", "Inappropriate content", "Harassment", "Misinformation", "Other"];
 
@@ -32,6 +36,7 @@ export default function FeedPost({ post, onOpenComments, onOpenShare, onBlock })
   const [playing, setPlaying] = useState(false);
   const [showHeart, setShowHeart] = useState(false);
   const [near, setNear] = useState(false);
+  const [muted, setMuted] = useState(!soundOn);
   const videoRef = useRef(null);
   const lastTapRef = useRef(0);
   const heartTimerRef = useRef(null);
@@ -51,8 +56,14 @@ export default function FeedPost({ post, onOpenComments, onOpenShare, onBlock })
     const video = videoRef.current;
     if (!video || !near) return;
     const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) video.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
-      else { video.pause(); setPlaying(false); }
+      if (entry.isIntersecting) {
+        setMuted(!soundOn);
+        video.muted = !soundOn;
+        video.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+      } else {
+        video.pause();
+        setPlaying(false);
+      }
     }, { threshold: 0.6 });
     observer.observe(video);
     return () => { observer.disconnect(); setPlaying(false); };
@@ -105,6 +116,12 @@ export default function FeedPost({ post, onOpenComments, onOpenShare, onBlock })
     }
   };
 
+  const toggleSound = (e) => {
+    e.stopPropagation();
+    soundOn = muted;
+    setMuted(!soundOn);
+  };
+
   const submitReport = async (reason) => {
     setSheet(null);
     try { await supabase.from('reports').insert({ reporter_id: user?.id, post_id: post.id, reported_user_id: post.user_id, reason }); } catch { /* best effort */ }
@@ -123,6 +140,8 @@ export default function FeedPost({ post, onOpenComments, onOpenShare, onBlock })
     const { error } = await supabase.from("posts").delete().eq("id", post.id);
     if (error) { toast.error("Couldn't delete that post. Try again."); return; }
     toast.success("Post deleted");
+    const path = post.media_url?.split("/object/public/media/")[1];
+    if (path) supabase.storage.from("media").remove([decodeURIComponent(path)]).catch(() => {}); // best effort
     queryClient.invalidateQueries({ queryKey: ["posts"] });
   };
 
@@ -145,12 +164,17 @@ export default function FeedPost({ post, onOpenComments, onOpenShare, onBlock })
       {isPlan ? <WorkoutPlanCard plan={post.plan_data} /> : post.media_url ? (
         <div className="relative aspect-[4/5] bg-char" onClick={handleTap}>
           {post.media_type === "video"
-            ? <video ref={videoRef} src={near ? post.media_url : undefined} className="h-full w-full object-cover" loop playsInline preload="metadata" />
+            ? <video ref={videoRef} src={near ? `${post.media_url}#t=0.001` : undefined} className="h-full w-full object-cover" loop muted={muted} playsInline preload="metadata" />
             : <img src={post.media_url} alt="" loading="lazy" className="h-full w-full object-cover" />}
           {post.media_type === "video" && !playing && (
             <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
               <span className="flex h-16 w-16 items-center justify-center rounded-full bg-char/50 text-bone"><Play className="h-7 w-7 translate-x-0.5 fill-current" /></span>
             </span>
+          )}
+          {post.media_type === "video" && (
+            <button aria-label={muted ? "Turn sound on" : "Turn sound off"} onClick={toggleSound} className="absolute bottom-2 right-2 flex h-11 w-11 items-center justify-center">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-char/50 text-bone">{muted ? <VolumeX className="h-[18px] w-[18px]" /> : <Volume2 className="h-[18px] w-[18px]" />}</span>
+            </button>
           )}
           {showHeart && <Heart className="pointer-events-none absolute inset-0 m-auto h-24 w-24 animate-in fill-bone text-bone zoom-in-50 fade-in" />}
         </div>
