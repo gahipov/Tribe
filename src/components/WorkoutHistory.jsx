@@ -4,13 +4,13 @@ import { ChevronRight, Dumbbell, Pencil, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Card, EmptyState, Section } from "@/components/Screen";
-import { countSets, setText, volumeKg, workingLogs, workoutNote, workoutTitle } from "@/lib/workouts";
+import { countSets, formatMinutes, setText, volumeKg, workingLogs, workoutNote, workoutTitle } from "@/lib/workouts";
 
 const dayOf = (w) => new Date(`${w.date}T12:00:00`);
 
 function details(w) {
   const sets = countSets(w.exercises);
-  return [w.duration_minutes > 0 && `${w.duration_minutes} min`, sets > 0 && `${sets} sets`].filter(Boolean).join(" · ");
+  return [w.duration_minutes > 0 && formatMinutes(w.duration_minutes), sets > 0 && `${sets} sets`].filter(Boolean).join(" · ");
 }
 
 function setsText(e) {

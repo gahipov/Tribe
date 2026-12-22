@@ -21,6 +21,6 @@ function useOwnRows(key, table, order, limit) {
   });
 }
 
-export const useWorkouts = () => useOwnRows("workouts", "workouts", "date", 200);
+export const useWorkouts = () => useOwnRows("workouts", "workouts", "date", 400);
 export const useMeals = () => useOwnRows("meals", "meals", "date", 200);
 export const useMyPlans = () => useOwnRows("workout_plans", "workout_plans", "created_at", 50);

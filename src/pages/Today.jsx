@@ -9,11 +9,12 @@ import { useLightStatusBar } from "@/hooks/useStatusBar";
 import { useWorkoutSession } from "@/lib/workoutSession";
 import { HABITS, WATER_STEPS, isHabitDone, lockedCount, useDayLog } from "@/lib/dayLog";
 import { DEFAULT_PROTEIN_GOAL, localDate, sumProtein } from "@/lib/nutrition";
-import { countSets, workoutTitle } from "@/lib/workouts";
+import { countSets, isMovement, workoutTitle } from "@/lib/workouts";
 import { celebrate, tap } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 import { Avatar, Section } from "@/components/Screen";
 import { Button } from "@/components/ui/button";
+import MoveCard from "@/components/MoveCard";
 import SunScene from "@/components/SunScene";
 import { TribeLogo } from "@/components/TribeLogo";
 
@@ -203,7 +204,7 @@ export default function Today() {
           <p className="mt-2 text-base font-semibold">{all ? "All six. Locked in is more fun." : `${count} of ${HABITS.length} locked in today`}</p>
         </div>
       </div>
-      <NextWorkout todaysWorkout={workouts.find((w) => w.date === today)} />
+      <NextWorkout todaysWorkout={workouts.find((w) => w.date === today && !isMovement(w))} />
 
       <div className="mx-auto max-w-lg px-5 pb-10">
         <Section title="Lock in your day" className="mt-6">
@@ -213,6 +214,7 @@ export default function Today() {
             ))}
           </div>
         </Section>
+        <MoveCard workouts={workouts} />
         <WeekStrip days={week} />
         <LatestPost />
       </div>

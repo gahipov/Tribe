@@ -3,9 +3,18 @@ import { format, startOfWeek, subWeeks } from "date-fns";
 import { Bar, BarChart, Cell, LabelList, ReferenceLine, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { TrendingUp } from "lucide-react";
 import { Card, EmptyState, Section } from "@/components/Screen";
-import { WEEKLY_MINIMUM, personalBests, volumeKg, weekStreak } from "@/lib/workouts";
+import { WEEKLY_MINIMUM, formatMinutes, isMovement, personalBests, trainingOnly, volumeKg, weekStreak, workoutTitle } from "@/lib/workouts";
 
-export default function WorkoutProgress({ workouts }) {
+// Time spent on each activity, most first
+function movementTotals(workouts) {
+  const totals = {};
+  for (const w of workouts.filter(isMovement)) totals[workoutTitle(w)] = (totals[workoutTitle(w)] || 0) + (Number(w.duration_minutes) || 0);
+  return Object.entries(totals).sort((a, b) => b[1] - a[1]);
+}
+
+export default function WorkoutProgress({ workouts: all }) {
+  const workouts = useMemo(() => trainingOnly(all), [all]);
+  const movement = useMemo(() => movementTotals(all), [all]);
   const weeks = useMemo(() => Array.from({ length: 8 }, (_, i) => {
     const start = startOfWeek(subWeeks(new Date(), 7 - i));
     const key = format(start, "yyyy-MM-dd");
@@ -14,7 +23,7 @@ export default function WorkoutProgress({ workouts }) {
   }), [workouts]);
   const bests = useMemo(() => Object.values(personalBests(workouts)).sort((a, b) => b.kg - a.kg).slice(0, 8), [workouts]);
 
-  if (!workouts.length) return <EmptyState icon={TrendingUp} title="Nothing to show yet" text="Log a few workouts and watch your lifts climb." />;
+  if (!all.length) return <EmptyState icon={TrendingUp} title="Nothing to show yet" text="Log a few workouts and watch your lifts climb." />;
 
   const streak = weekStreak(workouts);
   const tonnes = workouts.reduce((n, w) => n + volumeKg(w.exercises), 0) / 1000;
@@ -52,6 +61,19 @@ export default function WorkoutProgress({ workouts }) {
           <p className="px-1 pt-1 text-[13px] text-muted-foreground">Dashed line: {WEEKLY_MINIMUM} days a week.</p>
         </Card>
       </Section>
+
+      {movement.length > 0 && (
+        <Section title="Movement">
+          <Card className="space-y-4 p-4">
+            {movement.map(([name, minutes]) => (
+              <div key={name}>
+                <p className="flex justify-between gap-4 text-[15px]"><span className="truncate font-semibold">{name}</span><span className="flex-shrink-0 font-bold tabular-nums">{formatMinutes(minutes)}</span></p>
+                <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-secondary"><span className="block h-full rounded-full bg-embers" style={{ width: `${(minutes / movement[0][1]) * 100}%` }} /></span>
+              </div>
+            ))}
+          </Card>
+        </Section>
+      )}
 
       {bests.length > 0 && (
         <Section title="Best weights">

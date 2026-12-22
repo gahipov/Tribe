@@ -55,15 +55,28 @@ const asDate = (day) => new Date(`${day}T12:00:00`);
 
 export const WEEKLY_MINIMUM = 3;
 
+// Cardio without exercises: surfing, a walk, a hike. It isn't a training day.
+export const isMovement = (w) => w.workout_type === "cardio" && !w.exercises?.length;
+export const trainingOnly = (workouts) => workouts.filter((w) => !isMovement(w));
+
+export const thisWeeksMovement = (workouts, now = new Date()) =>
+  workouts.filter((w) => isMovement(w) && weekKey(asDate(w.date)) === weekKey(now)).reduce((n, w) => n + (Number(w.duration_minutes) || 0), 0);
+
+export function formatMinutes(minutes) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return [h && `${h} h`, (m || !h) && `${m} min`].filter(Boolean).join(" ");
+}
+
 export function workoutsThisWeek(workouts, now = new Date()) {
-  return new Set(workouts.filter((w) => weekKey(asDate(w.date)) === weekKey(now)).map((w) => w.date)).size;
+  return new Set(trainingOnly(workouts).filter((w) => weekKey(asDate(w.date)) === weekKey(now)).map((w) => w.date)).size;
 }
 
 // Weeks in a row with at least three training days. This week counts once it gets there,
 // and does not break the streak before then.
 export function weekStreak(workouts, now = new Date()) {
   const days = {};
-  for (const date of new Set(workouts.map((w) => w.date))) {
+  for (const date of new Set(trainingOnly(workouts).map((w) => w.date))) {
     const key = weekKey(asDate(date));
     days[key] = (days[key] || 0) + 1;
   }
