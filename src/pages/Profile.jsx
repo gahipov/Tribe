@@ -10,7 +10,8 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Settings, LogOut, Dumbbell, UtensilsCrossed, Users, Loader2, MapPin, Camera, Shield, Scale, Target, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { ProBadge } from "@/components/PremiumGate";
+import { ProBadge, useUpgradeModal } from "@/components/PremiumGate";
+import { DEFAULT_PROTEIN_GOAL } from "@/lib/nutrition";
 import { LineChart, Line, XAxis, YAxis, ResponsiveContainer, Tooltip, Dot } from "recharts";
 import { X as XIcon } from "lucide-react";
 
@@ -23,16 +24,17 @@ export default function Profile() {
   const [deleting, setDeleting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ full_name: "", bio: "", city: "", gym_name: "", fitness_interests: "" });
-  const [goals, setGoals] = useState({ calorie_goal: 2000, protein_goal: 150, carbs_goal: 200, fat_goal: 65 });
+  const [goals, setGoals] = useState({ protein_goal: DEFAULT_PROTEIN_GOAL });
   const [weightInput, setWeightInput] = useState("");
   const [weightPhoto, setWeightPhoto] = useState(null); // { file, previewUrl }
   const [selectedPoint, setSelectedPoint] = useState(null); // { date, weight_kg, photo_url }
   const queryClient = useQueryClient();
+  const { openUpgrade, UpgradeModal } = useUpgradeModal("Body weight trends");
 
   useEffect(() => {
     if (user) {
       setForm({ full_name: user.full_name||"", bio: user.bio||"", city: user.city||"", gym_name: user.gym_name||"", fitness_interests: (user.fitness_interests||[]).join(", ") });
-      setGoals({ calorie_goal: user.calorie_goal||2000, protein_goal: user.protein_goal||150, carbs_goal: user.carbs_goal||200, fat_goal: user.fat_goal||65 });
+      setGoals({ protein_goal: user.protein_goal || DEFAULT_PROTEIN_GOAL });
     }
   }, [user]);
 
@@ -126,7 +128,7 @@ export default function Profile() {
   const handleSaveGoals = async () => {
     setSaving(true);
     await updateProfile(goals);
-    toast.success("Goals updated!"); setSaving(false); setGoalsOpen(false);
+    toast.success("Protein target updated!"); setSaving(false); setGoalsOpen(false);
   };
 
   const handleDeleteAccount = async () => {
@@ -214,6 +216,16 @@ export default function Profile() {
         </div>
 
         {/* Body weight (premium) */}
+        {!isPremium && (
+          <button onClick={openUpgrade} className="w-full mt-6 bg-card rounded-2xl border border-border p-4 flex items-center gap-3 text-left">
+            <Scale className="h-5 w-5 text-primary flex-shrink-0"/>
+            <span className="flex-1">
+              <span className="block font-heading font-semibold text-sm">Body weight and progress photos</span>
+              <span className="block text-xs text-muted-foreground">See your body change week by week</span>
+            </span>
+            <ProBadge />
+          </button>
+        )}
         {isPremium && (
           <div className="w-full mt-6 bg-card rounded-2xl border border-border p-4 space-y-3">
             <div className="flex items-center justify-between">
@@ -379,6 +391,7 @@ export default function Profile() {
 
         {posts.length > 0 && <div className="w-full mt-6"><p className="text-xs text-muted-foreground font-heading font-medium uppercase tracking-wider mb-3">Your Posts</p><div className="grid grid-cols-3 gap-1.5">{posts.filter(p => p.media_url).map(p => <div key={p.id} className="aspect-square rounded-xl overflow-hidden bg-secondary">{p.media_type==="video" ? <video src={p.media_url} className="w-full h-full object-cover" preload="metadata"/> : <img src={p.media_url} alt="" className="w-full h-full object-cover"/>}</div>)}</div></div>}
       </div>
+      <UpgradeModal />
       {/* Manage Subscription sheet — only reachable if isPremium is true */}
       {manageOpen && isPremium && (
         <>
@@ -411,15 +424,15 @@ export default function Profile() {
 
       <Dialog open={goalsOpen} onOpenChange={setGoalsOpen}>
         <DialogContent className="bg-card border-border max-w-md">
-          <DialogHeader><DialogTitle className="font-heading flex items-center gap-2"><Target className="h-4 w-4"/>Daily Goals</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="font-heading flex items-center gap-2"><Target className="h-4 w-4"/>Daily protein target</DialogTitle></DialogHeader>
           <div className="space-y-4 pt-2">
-            {[["Calories (kcal)","calorie_goal"],["Protein (g)","protein_goal"],["Carbs (g)","carbs_goal"],["Fat (g)","fat_goal"]].map(([label, key]) => (
+            {[["Protein (g)","protein_goal"]].map(([label, key]) => (
               <div key={key}>
                 <Label className="text-xs text-muted-foreground mb-1.5 block">{label}</Label>
                 <Input type="number" value={goals[key]} onChange={e => setGoals(g => ({...g, [key]: parseInt(e.target.value)||0}))} className="bg-secondary border-border"/>
               </div>
             ))}
-            <Button onClick={handleSaveGoals} disabled={saving} className="w-full font-heading font-semibold">{saving ? <Loader2 className="h-4 w-4 animate-spin mr-2"/> : null}Save Goals</Button>
+            <Button onClick={handleSaveGoals} disabled={saving} className="w-full font-heading font-semibold">{saving ? <Loader2 className="h-4 w-4 animate-spin mr-2"/> : null}Save</Button>
           </div>
         </DialogContent>
       </Dialog>

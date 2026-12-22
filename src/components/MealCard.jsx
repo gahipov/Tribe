@@ -5,6 +5,7 @@ import { supabase } from "@/api/supabaseClient";
 import { useAuth } from "@/lib/AuthContext";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { isRealFood } from "@/lib/nutrition";
 
 export default function MealCard({ meal, onEdit, onDelete }) {
   const { user } = useAuth();
@@ -35,8 +36,8 @@ export default function MealCard({ meal, onEdit, onDelete }) {
       </div>
       <div className="flex-1 min-w-0">
         <p className="font-heading font-semibold text-sm truncate">{meal.name}</p>
-        <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5"><span className="capitalize">{meal.meal_type}</span><span>·</span><span>{meal.calories || 0} cal</span></div>
-        <div className="flex gap-3 mt-1 text-[10px] text-muted-foreground"><span>P: {meal.protein_g || 0}g</span><span>C: {meal.carbs_g || 0}g</span><span>F: {meal.fat_g || 0}g</span></div>
+        <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5"><span className="capitalize">{meal.meal_type}</span><span>·</span><span className="text-foreground font-medium">{Math.round(meal.protein_g || 0)}g protein</span></div>
+        {isRealFood(meal) === false && <p className="mt-1 text-[10px] text-muted-foreground">Processed</p>}
       </div>
       <div className="flex items-center gap-1">
         <button onClick={handleSave} disabled={saving} className="p-1.5 text-muted-foreground hover:text-red-400 transition-colors rounded-lg hover:bg-secondary">

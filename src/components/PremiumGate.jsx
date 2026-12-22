@@ -49,10 +49,10 @@ function UpgradeModal({ open, onClose, feature }) {
           </div>
           <div>
             <h2 className="font-heading font-bold text-xl">Tribe Pro</h2>
-            <p className="text-sm text-muted-foreground mt-1">Unlock {feature} and all premium features</p>
+            <p className="text-sm text-muted-foreground mt-1">Unlock {feature}</p>
           </div>
           <div className="w-full space-y-2 text-left">
-            {["AI Photo Meal Logging","Custom Macro Goals","Body Measurements & Trends","Advanced Workout Analytics","Unlimited Custom Plans","Priority in Tribe Discovery"].map(f => (
+            {["Body weight trends","Progress photos"].map(f => (
               <div key={f} className="flex items-center gap-2 text-sm">
                 <Sparkles className="h-3.5 w-3.5 text-primary flex-shrink-0" />
                 <span className={f === feature ? "text-primary font-medium" : "text-foreground"}>{f}</span>

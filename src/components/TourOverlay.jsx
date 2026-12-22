@@ -7,7 +7,7 @@ const TOUR_KEY = "tribe_tour_done";
 const STOPS = [
   { target: "feed",        title: "Welcome to Tribe 👋",    desc: "Your tribe's posts, workouts, and wins appear here." },
   { target: "create-post", title: "Share your progress",    desc: "Post photos, videos, and updates with your tribe." },
-  { target: "nutrition",   title: "Track your nutrition",   desc: "Log meals, scan barcodes, and hit your macro goals." },
+  { target: "nutrition",   title: "Eat real food",          desc: "Hit your protein target. No calorie counting." },
   { target: "workouts",    title: "Log your workouts",      desc: "Build plans, track sets, and watch your strength grow." },
   { target: "profile",     title: "Your profile",           desc: "View your stats, goals, and premium features." },
 ];
