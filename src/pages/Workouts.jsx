@@ -17,6 +17,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
+import { PageTitle } from "@/components/TribeLogo";
 import { cn } from "@/lib/utils";
 import { loadWorkoutDraft, clearWorkoutDraft } from "@/lib/workoutDraft";
 
@@ -158,7 +159,7 @@ export default function Workouts() {
       {/* Sticky header */}
       <div className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl px-4 py-4 border-b border-border">
         <div className="flex items-center justify-between mb-3">
-          <h1 className="font-display text-xl font-bold tracking-tight">Workouts</h1>
+          <PageTitle>Workouts</PageTitle>
           {tab === "log" ? (
             <Button
               size="sm"
@@ -412,9 +413,9 @@ export default function Workouts() {
               <div className="grid grid-cols-2 gap-3">
                 {[
                   { label: "Total Workouts", value: totalWorkouts, icon: Dumbbell, color: "text-primary" },
-                  { label: "Current Streak", value: `${streak} days`, icon: Flame, color: "text-orange-400" },
-                  { label: "Hours Trained", value: `${Math.round(totalDuration / 60)}h`, icon: Trophy, color: "text-yellow-400" },
-                  { label: "Avg / Week", value: avgPerWeek + "x", icon: TrendingUp, color: "text-cyan-400" },
+                  { label: "Current Streak", value: `${streak} days`, icon: Flame, color: "text-primary" },
+                  { label: "Hours Trained", value: `${Math.round(totalDuration / 60)}h`, icon: Trophy, color: "text-honey" },
+                  { label: "Avg / Week", value: avgPerWeek + "x", icon: TrendingUp, color: "text-sea" },
                 ].map(({ label, value, icon: Icon, color }) => (
                   <div key={label} className="bg-card rounded-2xl border border-border p-3 flex items-center gap-3">
                     <div className={`h-9 w-9 rounded-xl flex items-center justify-center bg-secondary flex-shrink-0`}>
@@ -459,7 +460,7 @@ export default function Workouts() {
                           {s.orm > s.pr && (
                             <div className="text-right">
                               <p className="text-xs text-muted-foreground">Est. 1RM</p>
-                              <p className="text-sm font-heading font-bold text-cyan-400">{s.orm} kg</p>
+                              <p className="text-sm font-heading font-bold text-sea">{s.orm} kg</p>
                             </div>
                           )}
                         </div>

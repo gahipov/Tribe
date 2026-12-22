@@ -24,7 +24,7 @@ export default function ResetPassword() {
   };
 
   return (
-    <AuthLayout icon={Lock} title="New password" subtitle="Enter your new password below">
+    <AuthLayout title="New password" subtitle="Enter your new password below">
       {error && <div className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">{error}</div>}
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-2"><Label>New Password</Label><div className="relative"><Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"/><Input type="password" autoFocus placeholder="••••••••" value={newPassword} onChange={e => setNewPassword(e.target.value)} className="pl-10 h-12" required/></div></div>

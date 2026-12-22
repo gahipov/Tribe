@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Settings, LogOut, Dumbbell, UtensilsCrossed, Users, Loader2, MapPin, Camera, Shield, Scale, Target, Sparkles, Trash2 } from "lucide-react";
+import { PageTitle } from "@/components/TribeLogo";
 import { toast } from "sonner";
 import { ProBadge, useUpgradeModal } from "@/components/PremiumGate";
 import { DEFAULT_PROTEIN_GOAL } from "@/lib/nutrition";
@@ -176,7 +177,7 @@ export default function Profile() {
   return (
     <div className="max-w-lg mx-auto">
       <div className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl px-4 py-4 flex items-center justify-between border-b border-border">
-        <h1 className="font-display text-xl font-bold tracking-tight">Profile</h1>
+        <PageTitle>Profile</PageTitle>
         <div className="flex gap-2">
           <Button variant="ghost" size="icon" onClick={() => setGoalsOpen(true)}><Target className="h-5 w-5"/></Button>
           <Button variant="ghost" size="icon" onClick={() => setEditOpen(true)}><Settings className="h-5 w-5"/></Button>

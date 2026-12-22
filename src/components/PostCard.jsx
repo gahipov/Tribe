@@ -102,7 +102,7 @@ export default function PostCard({ post, onBlock }) {
       {post.exercise_tags?.length > 0 && <div className="px-4 pt-2 flex flex-wrap gap-1.5">{post.exercise_tags.map(tag => <span key={tag} className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium">#{tag}</span>)}</div>}
       <div className="flex items-center gap-6 p-4">
         <button onClick={handleLike} className="flex items-center gap-1.5 group">
-          <Heart className={cn("h-5 w-5 transition-all duration-200", liked ? "fill-red-500 text-red-500 scale-110" : "text-muted-foreground group-hover:text-red-400")} />
+          <Heart className={cn("h-5 w-5 transition-all duration-200", liked ? "fill-red-500 text-red-500 scale-110" : "text-muted-foreground group-hover:text-primary")} />
           <span className={cn("text-sm", liked ? "text-red-500" : "text-muted-foreground")}>{likesCount}</span>
         </button>
         <button className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors"><MessageCircle className="h-5 w-5" /><span className="text-sm">0</span></button>

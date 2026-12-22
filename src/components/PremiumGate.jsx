@@ -48,7 +48,7 @@ function UpgradeModal({ open, onClose, feature }) {
             <Sparkles className="h-8 w-8 text-primary" />
           </div>
           <div>
-            <h2 className="font-heading font-bold text-xl">Tribe Pro</h2>
+            <h2 className="font-display uppercase leading-tight text-3xl">Tribe Pro</h2>
             <p className="text-sm text-muted-foreground mt-1">Unlock {feature}</p>
           </div>
           <div className="w-full space-y-2 text-left">
@@ -105,7 +105,7 @@ export default function PremiumGate({ children, feature = "this feature", locked
 
 export function ProBadge({ className }) {
   return (
-    <span className={cn("inline-flex items-center gap-1 text-[10px] font-heading font-bold px-1.5 py-0.5 rounded-full bg-primary/20 text-primary", className)}>
+    <span className={cn("inline-flex items-center gap-1 text-[10px] font-heading font-bold px-1.5 py-0.5 rounded-full bg-sun text-char", className)}>
       <Sparkles className="h-2.5 w-2.5" />PRO
     </span>
   );

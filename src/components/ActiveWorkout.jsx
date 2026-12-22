@@ -262,7 +262,7 @@ export default function ActiveWorkout({ plan, day, draft, onFinish, onCancel }) 
           <div className="h-24 w-24 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-2">
             <Trophy className="h-12 w-12 text-primary" />
           </div>
-          <h2 className="font-heading text-3xl font-bold">Crushed it! 💪</h2>
+          <h2 className="font-display uppercase leading-tight text-4xl">Crushed it! 💪</h2>
           <p className="text-muted-foreground text-sm">{day.focus} complete</p>
           <div className="grid grid-cols-3 gap-3 mt-6">
             {[
@@ -329,9 +329,9 @@ export default function ActiveWorkout({ plan, day, draft, onFinish, onCancel }) 
               <p className="text-xs text-muted-foreground font-medium mb-0.5">
                 Exercise {exIdx + 1} of {exercises.length}
               </p>
-              <h2 className="font-heading font-bold text-2xl leading-tight">{current.name}</h2>
+              <h2 className="font-display uppercase leading-tight text-3xl">{current.name}</h2>
             </div>
-            <div className={cn("h-12 w-12 rounded-2xl flex items-center justify-center flex-shrink-0 ml-3 text-blue-400 bg-blue-400/10")}>
+            <div className={cn("h-12 w-12 rounded-2xl flex items-center justify-center flex-shrink-0 ml-3 text-sea bg-sea/10")}>
               <Dumbbell className="h-6 w-6" />
             </div>
           </div>

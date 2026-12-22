@@ -17,7 +17,7 @@ export default function ForgotPassword() {
     setLoading(false); setSent(true);
   };
   return (
-    <AuthLayout icon={Mail} title="Reset password" subtitle="We'll send you a link to reset it"
+    <AuthLayout title="Reset password" subtitle="We'll send you a link to reset it"
       footer={<Link to="/login" className="text-primary font-medium hover:underline"><ArrowLeft className="w-3 h-3 inline mr-1"/>Back to log in</Link>}>
       {sent ? <p className="text-sm text-foreground text-center">If an account exists, you'll receive a reset link shortly.</p> : (
         <form onSubmit={handleSubmit} className="space-y-4">

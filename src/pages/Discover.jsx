@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import BuddyCard from "../components/BuddyCard";
 import TribeChat from "../components/TribeChat";
+import { PageTitle } from "@/components/TribeLogo";
 import { toast } from "sonner";
 
 function haversineKm(lat1, lon1, lat2, lon2) {
@@ -242,13 +243,13 @@ export default function Discover() {
   return (
     <div className="max-w-lg mx-auto">
       <div className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl px-4 py-4 border-b border-border">
-        <h1 className="font-display text-xl font-bold tracking-tight mb-3">Discover</h1>
+        <PageTitle className="mb-3">Discover</PageTitle>
         <div className="flex gap-1 bg-secondary rounded-xl p-1 mb-3">
           {[{id:"buddies",label:"Buddies",Icon:Users},{id:"tribes",label:"Tribes",Icon:Shield},{id:"events",label:"Events",Icon:CalendarDays}].map(({id,label,Icon})=>(
             <button key={id} onClick={()=>setTab(id)} className={"flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-sm font-heading font-medium transition-colors relative "+(tab===id?"bg-primary text-primary-foreground":"text-muted-foreground")}>
               <Icon className="h-3.5 w-3.5"/>{label}
               {id === "buddies" && incomingRequests.length > 0 && (
-                <span className="absolute top-0.5 right-2 h-4 w-4 rounded-full bg-destructive text-white text-[9px] font-bold flex items-center justify-center">{incomingRequests.length}</span>
+                <span className="absolute top-0.5 right-2 h-4 w-4 rounded-full bg-sun text-char text-[9px] font-bold flex items-center justify-center">{incomingRequests.length}</span>
               )}
             </button>
           ))}

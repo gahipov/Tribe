@@ -7,12 +7,12 @@ export default function WorkoutCard({ workout, onEdit, onDelete }) {
   const [expanded, setExpanded] = useState(false);
 
   const typeColors = {
-    strength: "text-blue-400 bg-blue-400/10",
-    cardio: "text-green-400 bg-green-400/10",
-    hiit: "text-orange-400 bg-orange-400/10",
-    yoga: "text-purple-400 bg-purple-400/10",
-    crossfit: "text-red-400 bg-red-400/10",
-    calisthenics: "text-cyan-400 bg-cyan-400/10",
+    strength: "text-sea bg-sea/10",
+    cardio: "text-leaf bg-leaf/10",
+    hiit: "text-primary bg-primary/10",
+    yoga: "text-embers bg-embers/10",
+    crossfit: "text-primary bg-primary/10",
+    calisthenics: "text-sea bg-sea/10",
     other: "text-muted-foreground bg-muted",
   };
 

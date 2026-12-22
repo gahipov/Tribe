@@ -157,10 +157,10 @@ export default function ReelCard({ post, isVisible, onOpenComments, onOpenShare,
         )
       ) : (
         <div
-          className="w-full h-full bg-gradient-to-br from-secondary to-card flex items-center justify-center p-8"
+          className="w-full h-full bg-primary text-primary-foreground flex items-center justify-center p-8"
           onClick={handleTap}
         >
-          <p className="text-foreground text-xl font-heading font-bold text-center leading-relaxed">
+          <p className="font-display text-3xl text-center leading-snug">
             {post.content}
           </p>
         </div>
@@ -179,7 +179,7 @@ export default function ReelCard({ post, isVisible, onOpenComments, onOpenShare,
       {/* Bottom left: author + caption */}
       <div className="absolute bottom-0 left-0 right-14 p-4">
         <div className="flex items-center gap-2 mb-2">
-          <div className="h-8 w-8 rounded-full bg-secondary overflow-hidden border border-white/30">
+          <div className="h-8 w-8 rounded-full bg-sea overflow-hidden border border-white/30">
             {post.author_image ? (
               <img src={post.author_image} alt="" className="w-full h-full object-cover" />
             ) : (

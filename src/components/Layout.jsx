@@ -19,7 +19,7 @@ export default function Layout() {
         <Outlet />
       </main>
       <UploadBanner />
-      <nav className="bg-card/95 backdrop-blur-xl border-t border-border z-50 flex-shrink-0" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+      <nav className="bg-char z-50 flex-shrink-0" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
         <div className="max-w-lg mx-auto flex items-center justify-around py-2 px-2">
           {navItems.map(({ path, icon: Icon, label, tour }) => {
             const active = path === "/" ? pathname === "/" : pathname.startsWith(path);
@@ -28,10 +28,10 @@ export default function Layout() {
                 key={path}
                 to={path}
                 data-tour={tour || undefined}
-                className={cn("flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl transition-all duration-200", active ? "text-primary" : "text-muted-foreground hover:text-foreground")}
+                className={cn("flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl transition-all duration-200", active ? "text-sun" : "text-sand")}
               >
-                <Icon className={cn("h-5 w-5", active && "drop-shadow-[0_0_8px_hsl(175,85%,50%)]")} />
-                <span className="text-[10px] font-medium">{label}</span>
+                <Icon className="h-5 w-5" />
+                <span className="text-[11px] font-bold">{label}</span>
               </Link>
             );
           })}

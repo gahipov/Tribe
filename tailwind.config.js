@@ -10,6 +10,14 @@ module.exports = {
   			sm: 'calc(var(--radius) - 4px)'
   		},
   		colors: {
+  			char: '#16120f',
+  			bone: '#f4efe6',
+  			sand: '#c9bfb3',
+  			sun: '#ffd23f',
+  			honey: '#8a6d00',
+  			sea: '#1f4e5f',
+  			leaf: '#1e7a46',
+  			embers: '#7a2a1e',
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
   			card: {

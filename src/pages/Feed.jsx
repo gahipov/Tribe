@@ -7,7 +7,8 @@ import WorkoutPlanCard from "../components/WorkoutPlanCard";
 import CommentsDrawer from "../components/CommentsDrawer";
 import ShareSheet from "../components/ShareSheet";
 import CreatePostDialog from "../components/CreatePostDialog";
-import { Loader2, Flame } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { TribeLogo } from "../components/TribeLogo";
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 
 export default function Feed() {
@@ -83,9 +84,7 @@ export default function Feed() {
   if (posts.length === 0)
     return (
       <div className="flex flex-col items-center justify-center h-full gap-4">
-        <div className="h-20 w-20 rounded-full bg-secondary flex items-center justify-center">
-          <Flame className="h-10 w-10 text-primary/50" />
-        </div>
+        <TribeLogo className="text-5xl" />
         <div className="text-center">
           <h3 className="font-heading font-semibold text-lg">Your feed is empty</h3>
           <p className="text-sm text-muted-foreground mt-1">Be the first to share with your tribe</p>
@@ -95,10 +94,14 @@ export default function Feed() {
     );
 
   return (
-    <div className="relative h-full">
+    <div className="relative h-full flex flex-col">
+      <div className="flex-shrink-0 px-4 py-2 flex items-center justify-between">
+        <TribeLogo className="text-3xl" />
+        <CreatePostDialog />
+      </div>
       <div
         ref={containerRef}
-        className="h-full overflow-y-scroll snap-y snap-mandatory flex flex-col"
+        className="flex-1 min-h-0 overflow-y-scroll snap-y snap-mandatory flex flex-col"
         style={{ scrollbarWidth: "none" }}
       >
         {posts.map((post, i) => (
@@ -106,8 +109,8 @@ export default function Feed() {
             key={post.id}
             data-reel
             data-index={i}
-            className="snap-start flex-shrink-0 w-full flex items-center justify-center py-2 px-2"
-            style={{ height: "82dvh" }}
+            className="snap-start flex-shrink-0 w-full flex items-center justify-center pb-2 px-2"
+            style={{ height: "97%" }}
           >
             <div className="relative w-full h-full rounded-2xl overflow-hidden shadow-xl">
               {post.post_type === "workout_plan" ? (
@@ -128,17 +131,6 @@ export default function Feed() {
             </div>
           </div>
         ))}
-      </div>
-
-      {/* Header */}
-      <div className="absolute top-0 left-0 right-0 z-50 px-4 pt-4 pb-2 flex items-center justify-between pointer-events-none">
-        <div className="flex items-center gap-2 pointer-events-auto">
-          <Flame className="h-6 w-6 text-primary drop-shadow" />
-          <h1 className="font-display text-xl font-bold tracking-tight text-white drop-shadow">TRIBE</h1>
-        </div>
-        <div className="pointer-events-auto">
-          <CreatePostDialog />
-        </div>
       </div>
 
       {/* Drawers rendered at Feed level — outside scroll container so fixed positioning works */}

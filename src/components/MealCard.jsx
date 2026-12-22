@@ -11,7 +11,7 @@ export default function MealCard({ meal, onEdit, onDelete }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
-  const typeColors = { breakfast: "text-amber-400 bg-amber-400/10", lunch: "text-green-400 bg-green-400/10", dinner: "text-blue-400 bg-blue-400/10", snack: "text-purple-400 bg-purple-400/10" };
+  const typeColors = { breakfast: "text-honey bg-honey/10", lunch: "text-leaf bg-leaf/10", dinner: "text-sea bg-sea/10", snack: "text-embers bg-embers/10" };
 
   const handleSave = async () => {
     setSaving(true);
@@ -40,7 +40,7 @@ export default function MealCard({ meal, onEdit, onDelete }) {
         {isRealFood(meal) === false && <p className="mt-1 text-[10px] text-muted-foreground">Processed</p>}
       </div>
       <div className="flex items-center gap-1">
-        <button onClick={handleSave} disabled={saving} className="p-1.5 text-muted-foreground hover:text-red-400 transition-colors rounded-lg hover:bg-secondary">
+        <button onClick={handleSave} disabled={saving} className="p-1.5 text-muted-foreground hover:text-primary transition-colors rounded-lg hover:bg-secondary">
           <Heart className="h-4 w-4" />
         </button>
         <button onClick={() => onEdit(meal)} className="p-1.5 text-muted-foreground hover:text-foreground transition-colors rounded-lg hover:bg-secondary"><Pencil className="h-4 w-4" /></button>

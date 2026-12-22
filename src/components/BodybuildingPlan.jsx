@@ -9,7 +9,7 @@ const DEFAULT_PLAN = {
   description: "Classic hypertrophy program. Train 5 days, rest 2. Progressive overload each week.",
   days: [
     {
-      day: "Day 1", focus: "Chest & Triceps", color: "text-blue-400 bg-blue-400/10",
+      day: "Day 1", focus: "Chest & Triceps", color: "text-sea bg-sea/10",
       exercises: [
         { name: "Barbell Bench Press", sets: 4, reps: "8-10", rest: "90s", notes: "Main compound movement" },
         { name: "Incline Dumbbell Press", sets: 3, reps: "10-12", rest: "75s" },
@@ -19,7 +19,7 @@ const DEFAULT_PLAN = {
       ]
     },
     {
-      day: "Day 2", focus: "Back & Biceps", color: "text-green-400 bg-green-400/10",
+      day: "Day 2", focus: "Back & Biceps", color: "text-leaf bg-leaf/10",
       exercises: [
         { name: "Deadlift", sets: 4, reps: "5-6", rest: "2min", notes: "Keep back straight" },
         { name: "Barbell Row", sets: 4, reps: "8-10", rest: "90s" },
@@ -30,7 +30,7 @@ const DEFAULT_PLAN = {
       ]
     },
     {
-      day: "Day 3", focus: "Legs", color: "text-orange-400 bg-orange-400/10",
+      day: "Day 3", focus: "Legs", color: "text-primary bg-primary/10",
       exercises: [
         { name: "Barbell Squat", sets: 4, reps: "8-10", rest: "2min", notes: "King of all exercises" },
         { name: "Leg Press", sets: 4, reps: "10-12", rest: "90s" },
@@ -40,7 +40,7 @@ const DEFAULT_PLAN = {
       ]
     },
     {
-      day: "Day 4", focus: "Shoulders & Traps", color: "text-purple-400 bg-purple-400/10",
+      day: "Day 4", focus: "Shoulders & Traps", color: "text-embers bg-embers/10",
       exercises: [
         { name: "Overhead Press", sets: 4, reps: "8-10", rest: "90s", notes: "Seated or standing" },
         { name: "Lateral Raise", sets: 4, reps: "12-15", rest: "60s", notes: "Controlled motion" },
@@ -50,7 +50,7 @@ const DEFAULT_PLAN = {
       ]
     },
     {
-      day: "Day 5", focus: "Arms & Abs", color: "text-cyan-400 bg-cyan-400/10",
+      day: "Day 5", focus: "Arms & Abs", color: "text-sea bg-sea/10",
       exercises: [
         { name: "EZ Bar Curl", sets: 4, reps: "10-12", rest: "75s" },
         { name: "Incline Dumbbell Curl", sets: 3, reps: "12-15", rest: "60s" },
@@ -69,7 +69,7 @@ const PPL_PLAN = {
   description: "Run twice per week (6 days on, 1 off). Great for intermediate lifters.",
   days: [
     {
-      day: "Push A", focus: "Chest, Shoulders, Triceps", color: "text-red-400 bg-red-400/10",
+      day: "Push A", focus: "Chest, Shoulders, Triceps", color: "text-primary bg-primary/10",
       exercises: [
         { name: "Barbell Bench Press", sets: 4, reps: "6-8", rest: "2min", notes: "Heavy, progressive overload focus" },
         { name: "Overhead Press", sets: 3, reps: "8-10", rest: "90s" },
@@ -79,7 +79,7 @@ const PPL_PLAN = {
       ]
     },
     {
-      day: "Pull A", focus: "Back & Biceps", color: "text-emerald-400 bg-emerald-400/10",
+      day: "Pull A", focus: "Back & Biceps", color: "text-leaf bg-leaf/10",
       exercises: [
         { name: "Deadlift", sets: 3, reps: "5", rest: "3min", notes: "Max effort sets" },
         { name: "Pull-Up", sets: 4, reps: "6-10", rest: "90s", notes: "Add weight if needed" },
@@ -90,7 +90,7 @@ const PPL_PLAN = {
       ]
     },
     {
-      day: "Legs A", focus: "Quads, Hamstrings, Calves", color: "text-yellow-400 bg-yellow-400/10",
+      day: "Legs A", focus: "Quads, Hamstrings, Calves", color: "text-honey bg-honey/10",
       exercises: [
         { name: "Barbell Squat", sets: 4, reps: "6-8", rest: "2min", notes: "Heavy, go deep" },
         { name: "Romanian Deadlift", sets: 3, reps: "8-10", rest: "90s" },

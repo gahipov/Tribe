@@ -3,9 +3,10 @@ import { useAuth } from "@/lib/AuthContext";
 import { useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Flame, ChevronRight, Check } from "lucide-react";
+import { ChevronRight, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { TribeLogo } from "@/components/TribeLogo";
 import { proteinTarget } from "@/lib/nutrition";
 
 const INTERESTS = ["Powerlifting","Bodybuilding","CrossFit","Running","Calisthenics","HIIT","Yoga","Swimming","Cycling","Basketball"];
@@ -57,11 +58,8 @@ export default function Onboarding({ onDone }) {
     // ── 0: Name ──
     <div key="name" className="space-y-6">
       <div className="text-center">
-        <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-4">
-          <Flame className="h-8 w-8 text-primary" />
-        </div>
-        <h2 className="font-display text-2xl font-bold">Welcome to Tribe</h2>
-        <p className="text-muted-foreground text-sm mt-1">Your fitness community starts here</p>
+        <h2 className="font-display uppercase leading-tight text-3xl">Welcome to Tribe</h2>
+        <p className="text-muted-foreground text-sm mt-1">Locked in is more fun.</p>
       </div>
       <div>
         <p className="text-sm font-medium mb-2">What should we call you?</p>
@@ -76,7 +74,7 @@ export default function Onboarding({ onDone }) {
     // ── 1: Protein target ──
     <div key="protein" className="space-y-5">
       <div>
-        <h2 className="font-heading font-bold text-xl">One number to hit</h2>
+        <h2 className="font-display uppercase leading-tight text-3xl">One number to hit</h2>
         <p className="text-sm text-muted-foreground mt-1">No calorie counting. Eat real food and hit your protein.</p>
       </div>
       <div>
@@ -102,7 +100,7 @@ export default function Onboarding({ onDone }) {
     // ── 2: Interests ──
     <div key="interests" className="space-y-5">
       <div>
-        <h2 className="font-heading font-bold text-xl">What do you train?</h2>
+        <h2 className="font-display uppercase leading-tight text-3xl">What do you train?</h2>
         <p className="text-sm text-muted-foreground mt-1">Pick all that apply — helps find your tribe</p>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -122,6 +120,7 @@ export default function Onboarding({ onDone }) {
 
   return (
     <div className="fixed inset-0 z-[80] bg-background flex flex-col items-center justify-center p-6">
+      <TribeLogo className="text-4xl mb-6" />
       <div className="flex gap-2 mb-8">
         {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
           <div key={i} className={cn("h-1.5 rounded-full transition-all duration-300",

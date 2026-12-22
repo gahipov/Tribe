@@ -12,13 +12,13 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
 const DAY_COLORS = [
-  "text-blue-400 bg-blue-400/10",
-  "text-green-400 bg-green-400/10",
-  "text-orange-400 bg-orange-400/10",
-  "text-purple-400 bg-purple-400/10",
-  "text-cyan-400 bg-cyan-400/10",
-  "text-red-400 bg-red-400/10",
-  "text-yellow-400 bg-yellow-400/10",
+  "text-sea bg-sea/10",
+  "text-leaf bg-leaf/10",
+  "text-primary bg-primary/10",
+  "text-embers bg-embers/10",
+  "text-sea bg-sea/10",
+  "text-primary bg-primary/10",
+  "text-honey bg-honey/10",
 ];
 
 function ExerciseRow({ ex, onChange, onDelete }) {

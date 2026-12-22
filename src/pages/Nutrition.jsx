@@ -9,6 +9,7 @@ import LogMealDialog from "../components/LogMealDialog";
 import NutritionHistory from "../components/NutritionHistory";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
+import { PageTitle } from "@/components/TribeLogo";
 import { cn } from "@/lib/utils";
 import { DEFAULT_PROTEIN_GOAL, isRealFood, localDate, sumProtein } from "@/lib/nutrition";
 
@@ -77,7 +78,7 @@ export default function Nutrition() {
     <div className="max-w-lg mx-auto">
       <div className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl px-4 py-4 border-b border-border">
         <div className="flex items-center justify-between mb-3">
-          <h1 className="font-display text-xl font-bold tracking-tight">Nutrition</h1>
+          <PageTitle>Nutrition</PageTitle>
           <Button size="sm" onClick={() => openLog()} className="rounded-full font-heading"><Plus className="h-4 w-4 mr-1" /> Log</Button>
         </div>
         <div className="flex gap-1 bg-secondary rounded-xl p-1">
