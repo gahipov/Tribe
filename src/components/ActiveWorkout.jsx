@@ -7,21 +7,24 @@ import { supabase } from "@/api/supabaseClient";
 import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { saveWorkoutDraft, clearWorkoutDraft, resumeStartTime } from "@/lib/workoutDraft";
 
 // Returns last session weight (kg) and whether progression is available — does NOT auto-apply
 function getSuggested(exercise, history) {
   for (const w of history) {
     const found = w.exercises?.find(e => e.name?.toLowerCase() === exercise.name?.toLowerCase());
-    if (found) {
+    // Older workouts stored skipped exercises with 0 sets; ignore those
+    if (found && found.sets > 0) {
       const didComplete = w.notes?.includes(`PO_COMPLETE:${exercise.name}`);
       return {
         weight: found.weight_lbs || 0, // stored as kg despite field name
         reps: found.reps || exercise.reps_target,
         isProgression: didComplete,
+        setLogs: found.set_logs || null,
       };
     }
   }
-  return { weight: 0, reps: exercise.reps_target, isProgression: false };
+  return { weight: 0, reps: exercise.reps_target, isProgression: false, setLogs: null };
 }
 
 // Parse "8-10" -> { min: 8, max: 10, target: 10 }
@@ -67,17 +70,17 @@ function RestTimer({ seconds, onDone }) {
   );
 }
 
-export default function ActiveWorkout({ plan, day, onFinish, onCancel }) {
+export default function ActiveWorkout({ plan, day, draft, onFinish, onCancel }) {
   const queryClient = useQueryClient();
-  const [exIdx, setExIdx] = useState(0);
-  const [startTime] = useState(Date.now());
-  const [elapsed, setElapsed] = useState(0);
+  const [exIdx, setExIdx] = useState(draft?.exIdx ?? 0);
+  const [startTime] = useState(() => resumeStartTime(draft));
+  const [elapsed, setElapsed] = useState(() => Math.floor((Date.now() - startTime) / 1000));
   const [resting, setResting] = useState(false);
   const [restSeconds, setRestSeconds] = useState(0);
   // setLogs: { [exIdx]: [{ reps, weight, done }] }
-  const [logs, setLogs] = useState({});
+  const [logs, setLogs] = useState(draft?.logs ?? {});
   const [done, setDone] = useState(false);
-  const [progressionPrompted, setProgressionPrompted] = useState({});
+  const [progressionPrompted, setProgressionPrompted] = useState(draft?.progressionPrompted ?? {});
   const swipeStartX = useRef(null);
 
   // Timer
@@ -87,6 +90,12 @@ export default function ActiveWorkout({ plan, day, onFinish, onCancel }) {
   }, []);
 
   const { user } = useAuth();
+
+  // Save progress after every change, once something has been logged
+  useEffect(() => {
+    if (!user?.id || done || Object.keys(logs).length === 0) return;
+    saveWorkoutDraft(user.id, { plan, day, startTime, exIdx, logs, progressionPrompted });
+  }, [user?.id, done, plan, day, startTime, exIdx, logs, progressionPrompted]);
 
   const { data: history = [] } = useQuery({
     queryKey: ["workouts"],
@@ -103,10 +112,12 @@ export default function ActiveWorkout({ plan, day, onFinish, onCancel }) {
       if (error) throw error;
     },
     onSuccess: () => {
+      clearWorkoutDraft(user.id);
       queryClient.invalidateQueries({ queryKey: ["workouts"] });
       toast.success("Workout saved! 💪");
       setDone(true);
     },
+    onError: () => toast.error("Couldn't save. Your sets are kept on this phone, so try again."),
   });
 
   const exercises = day.exercises.map(ex => {
@@ -215,8 +226,14 @@ export default function ActiveWorkout({ plan, day, onFinish, onCancel }) {
         sets: doneSets.length,
         reps: lastSet?.reps || ex.reps_target,
         weight_lbs: lastSet?.weight || 0,
+        set_logs: doneSets.map(({ reps, weight }) => ({ reps, weight_kg: weight })),
       };
-    });
+    }).filter(ex => ex.sets > 0);
+
+    if (exercisesData.length === 0) {
+      toast.info("Tick off at least one set before you finish.");
+      return;
+    }
 
     // Build progressive overload notes: mark exercises where all sets completed
     const poFlags = exercises.map((ex, i) => allSetsDone(i) ? `PO_COMPLETE:${ex.name}` : null).filter(Boolean).join(",");
@@ -335,6 +352,12 @@ export default function ActiveWorkout({ plan, day, onFinish, onCancel }) {
               </span>
             )}
           </div>
+
+          {suggested.setLogs?.length > 0 && (
+            <p className="text-xs text-muted-foreground mt-2">
+              Last time: <span className="text-foreground font-medium">{suggested.setLogs.map(s => `${s.weight_kg} kg × ${s.reps}`).join(", ")}</span>
+            </p>
+          )}
 
           {current.notes && (
             <p className="text-xs text-muted-foreground italic mt-1.5">{current.notes}</p>

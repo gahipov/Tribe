@@ -2,7 +2,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/api/supabaseClient";
 import { useAuth } from "@/lib/AuthContext";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Plus, Loader2, Dumbbell, BookOpen, Users, Edit2, Trash2, Share2, TrendingUp, Play, ChevronDown, ChevronUp, BarChart2, Flame, Trophy } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, Cell } from "recharts";
@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { loadWorkoutDraft, clearWorkoutDraft } from "@/lib/workoutDraft";
 
 function SectionHeader({ title }) {
   return (
@@ -42,6 +43,12 @@ export default function Workouts() {
   const [expandedPlanId, setExpandedPlanId] = useState(null);
   const queryClient = useQueryClient();
   const { user } = useAuth();
+  const [draft, setDraft] = useState(null);
+
+  // Offer to resume a workout that was left unfinished
+  useEffect(() => {
+    if (user?.id && !activeWorkout) setDraft(loadWorkoutDraft(user.id));
+  }, [user?.id, activeWorkout]);
 
   const { data: workouts = [], isLoading: workoutsLoading } = useQuery({
     queryKey: ["workouts"],
@@ -136,6 +143,7 @@ export default function Workouts() {
       <ActiveWorkout
         plan={activeWorkout.plan}
         day={activeWorkout.day}
+        draft={activeWorkout.draft}
         onFinish={() => {
           setActiveWorkout(null);
           setTab("log");
@@ -187,6 +195,29 @@ export default function Workouts() {
       </div>
 
       <div className="p-4 space-y-4">
+        {draft && (
+          <div className="bg-card rounded-2xl border border-primary/40 p-4 flex items-center gap-3">
+            <div className="flex-1 min-w-0">
+              <p className="font-heading font-semibold text-sm">Unfinished workout</p>
+              <p className="text-xs text-muted-foreground truncate">{draft.day.focus || draft.day.day}</p>
+            </div>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="rounded-full font-heading text-xs"
+              onClick={() => { clearWorkoutDraft(user.id); setDraft(null); }}
+            >
+              Discard
+            </Button>
+            <Button
+              size="sm"
+              className="rounded-full font-heading text-xs"
+              onClick={() => setActiveWorkout({ day: draft.day, plan: draft.plan, draft })}
+            >
+              Resume
+            </Button>
+          </div>
+        )}
         {/* ── MY WORKOUTS TAB ── */}
         {tab === "log" && (
           workoutsLoading ? (
