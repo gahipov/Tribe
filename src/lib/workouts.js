@@ -26,11 +26,28 @@ export function workoutTitle(w) {
   return TYPE_NAMES[type] || (type === "other" ? "Workout" : type[0].toUpperCase() + type.slice(1));
 }
 
+// A plan's exercise can start with warm-up sets, and its working sets can be marked
+// to go to failure. Logged sets carry the same marks. "sets" is always working sets only.
+export const warmupSets = (exercise) => Math.min(5, Math.max(0, parseInt(exercise?.warmup) || 0));
+export const workingLogs = (exercise) => (exercise?.set_logs || []).filter((l) => !l.warmup);
+
+// How Tribe trains: one warm-up, then two sets to complete failure
+export const TRIBE_SETS = { warmup: 1, sets: 2, to_failure: true };
+export const usesTribeSets = (e) => warmupSets(e) === TRIBE_SETS.warmup && Number(e.sets) === TRIBE_SETS.sets && !!e.to_failure;
+
+export const setText = ({ reps, weight_kg }) => (Number(weight_kg) > 0 ? `${weight_kg} × ${reps}` : `${reps} reps`);
+
+// "1 warm-up · to failure", or an empty string for plain sets
+export function setStyle(exercise) {
+  const warmups = warmupSets(exercise);
+  return [warmups > 0 && `${warmups} warm-up${warmups > 1 ? "s" : ""}`, exercise.to_failure && "to failure"].filter(Boolean).join(" · ");
+}
+
 export const countSets = (exercises = []) => exercises.reduce((n, e) => n + (Number(e.sets) || 0), 0);
 
 // weight_lbs holds kilograms, despite its name
 export const volumeKg = (exercises = []) => exercises.reduce((sum, e) => sum + (e.set_logs?.length
-  ? e.set_logs.reduce((s, l) => s + (Number(l.reps) || 0) * (Number(l.weight_kg) || 0), 0)
+  ? workingLogs(e).reduce((s, l) => s + (Number(l.reps) || 0) * (Number(l.weight_kg) || 0), 0)
   : (Number(e.sets) || 0) * (Number(e.reps) || 0) * (Number(e.weight_lbs) || 0)), 0);
 
 const weekKey = (d) => format(startOfWeek(d, { weekStartsOn: 0 }), "yyyy-MM-dd");
@@ -55,7 +72,7 @@ export function weekStreak(workouts, now = new Date()) {
   return streak;
 }
 
-const bestWeight = (e) => Math.max(0, Number(e.weight_lbs) || 0, ...(e.set_logs || []).map((l) => Number(l.weight_kg) || 0));
+const bestWeight = (e) => Math.max(0, Number(e.weight_lbs) || 0, ...workingLogs(e).map((l) => Number(l.weight_kg) || 0));
 
 // Heaviest weight per exercise, keyed by lower-case name
 export function personalBests(workouts) {

@@ -4,7 +4,7 @@ import { ChevronRight, Dumbbell, Pencil, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Card, EmptyState, Section } from "@/components/Screen";
-import { countSets, volumeKg, workoutNote, workoutTitle } from "@/lib/workouts";
+import { countSets, setText, volumeKg, workingLogs, workoutNote, workoutTitle } from "@/lib/workouts";
 
 const dayOf = (w) => new Date(`${w.date}T12:00:00`);
 
@@ -14,7 +14,12 @@ function details(w) {
 }
 
 function setsText(e) {
-  if (e.set_logs?.length) return e.set_logs.map((s) => `${s.weight_kg} × ${s.reps}`).join(", ");
+  const logs = workingLogs(e);
+  if (logs.length) {
+    const allToFailure = logs.every((s) => s.failure);
+    const sets = logs.map((s) => setText(s) + (s.failure && !allToFailure ? " to failure" : "")).join(", ");
+    return allToFailure ? `${sets}, to failure` : sets;
+  }
   return `${e.sets} × ${e.reps}${Number(e.weight_lbs) > 0 ? ` at ${e.weight_lbs}` : ""}`;
 }
 
@@ -73,6 +78,9 @@ export default function WorkoutHistory({ workouts, onEdit, onDelete, onBrowse })
                     <li key={i} className="py-3">
                       <p className="text-[15px] font-bold">{e.name}</p>
                       <p className="mt-0.5 text-[15px] tabular-nums text-muted-foreground">{setsText(e)}</p>
+                      {e.set_logs?.some((s) => s.warmup) && (
+                        <p className="text-sm tabular-nums text-muted-foreground">Warm-up: {e.set_logs.filter((s) => s.warmup).map(setText).join(", ")}</p>
+                      )}
                     </li>
                   ))}
                 </ul>

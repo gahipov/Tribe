@@ -197,7 +197,7 @@ export default function Today() {
             <TribeLogo className="text-2xl" dotClassName="bg-sun" />
             <p className="text-sm font-semibold">{format(now, "EEEE d MMMM")}</p>
           </div>
-          <h1 className="mt-7 max-w-[62%] break-words font-display text-[44px] uppercase leading-[1.02]">
+          <h1 className="mt-7 max-w-[70%] break-words font-display text-[min(44px,12vw)] uppercase leading-[1.02]">
             {all ? "Locked in" : <>{greeting(now.getHours())}{firstName && <>,<br />{firstName}</>}</>}
           </h1>
           <p className="mt-2 text-base font-semibold">{all ? "All six. Locked in is more fun." : `${count} of ${HABITS.length} locked in today`}</p>

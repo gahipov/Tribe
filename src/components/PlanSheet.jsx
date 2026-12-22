@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ChevronDown, Pencil, Play, Share2, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { countSets } from "@/lib/workouts";
+import { countSets, setStyle } from "@/lib/workouts";
 import { cn } from "@/lib/utils";
 
 export const planSize = (plan) => {
@@ -27,7 +27,10 @@ function Day({ day, open, onToggle, onStart }) {
           <ul className="divide-y divide-char/10 border-t border-char/10">
             {exercises.map((ex, i) => (
               <li key={i} className="flex items-baseline justify-between gap-4 py-2.5">
-                <span className="text-[15px] font-medium">{ex.name}</span>
+                <span className="min-w-0">
+                  <span className="block text-[15px] font-medium">{ex.name}</span>
+                  {setStyle(ex) && <span className="block text-sm text-muted-foreground">{setStyle(ex)}</span>}
+                </span>
                 <span className="flex-shrink-0 text-sm tabular-nums text-muted-foreground">{ex.sets} × {ex.reps}</span>
               </li>
             ))}

@@ -10,6 +10,7 @@ import { supabase } from "@/api/supabaseClient";
 import { useAuth } from "@/lib/AuthContext";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { TRIBE_SETS, usesTribeSets } from "@/lib/workouts";
 import { cn } from "@/lib/utils";
 
 const small = "h-11 rounded-xl px-3 text-[15px]";
@@ -21,14 +22,20 @@ function ExerciseRow({ ex, onChange, onDelete }) {
         <Input aria-label="Exercise name" value={ex.name} onChange={(e) => onChange({ ...ex, name: e.target.value })} placeholder="Exercise" className={cn(small, "flex-1")} />
         <IconButton label="Remove exercise" className="text-muted-foreground" onClick={onDelete}><X /></IconButton>
       </div>
-      <div className="mt-2 grid grid-cols-3 gap-2 pr-12">
-        {[["sets", "Sets", "3"], ["reps", "Reps", "8-10"], ["rest", "Rest", "2min"]].map(([field, label, placeholder]) => (
+      <div className="mt-2 grid grid-cols-4 gap-2">
+        {[["warmup", "Warm-up", "0"], ["sets", "Sets", "3"], ["reps", "Reps", "8-10"], ["rest", "Rest", "2min"]].map(([field, label, placeholder]) => (
           <label key={field} className="text-[13px] font-medium text-muted-foreground">
             {label}
-            <Input value={ex[field]} onChange={(e) => onChange({ ...ex, [field]: e.target.value })} placeholder={placeholder} inputMode={field === "sets" ? "numeric" : undefined} className={cn(small, "mt-1 text-foreground")} />
+            <Input value={ex[field] ?? ""} onChange={(e) => onChange({ ...ex, [field]: e.target.value })} placeholder={placeholder} inputMode={field === "sets" || field === "warmup" ? "numeric" : undefined} className={cn(small, "mt-1 px-2.5 text-foreground")} />
           </label>
         ))}
       </div>
+      <button role="switch" aria-checked={!!ex.to_failure} onClick={() => onChange({ ...ex, to_failure: !ex.to_failure })} className="mt-2 flex h-11 w-full items-center justify-between text-[15px] font-medium">
+        Take every set to failure
+        <span className={cn("flex h-7 w-12 items-center rounded-full p-0.5 transition-colors", ex.to_failure ? "bg-primary" : "bg-char/15")}>
+          <span className={cn("h-6 w-6 rounded-full bg-white transition-transform", ex.to_failure && "translate-x-5")} />
+        </span>
+      </button>
     </div>
   );
 }
@@ -60,7 +67,7 @@ function DaySection({ day, index, onChange, onDelete }) {
               onDelete={() => setExercises(day.exercises.filter((_, j) => j !== i))}
             />
           ))}
-          <Button variant="secondary" size="sm" className="mt-1 w-full" onClick={() => setExercises([...day.exercises, { name: "", sets: "", reps: "", rest: "", notes: "" }])}><Plus />Add exercise</Button>
+          <Button variant="secondary" size="sm" className="mt-1 w-full" onClick={() => setExercises([...day.exercises, { name: "", ...TRIBE_SETS, reps: "", rest: "", notes: "" }])}><Plus />Add exercise</Button>
         </>
       )}
     </div>
@@ -91,6 +98,8 @@ export default function PlanEditor({ open, onClose, editPlan = null }) {
     ]);
 
   const updateDay = (i, day) => setDays((d) => d.map((x, j) => (j === i ? day : x)));
+  const allExercises = days.flatMap((d) => d.exercises || []);
+  const applyTribeSets = () => setDays((all) => all.map((d) => ({ ...d, exercises: d.exercises.map((e) => ({ ...e, ...TRIBE_SETS })) })));
   const deleteDay = (i) => setDays((d) => d.filter((_, j) => j !== i));
 
   const saveMutation = useMutation({
@@ -171,6 +180,13 @@ export default function PlanEditor({ open, onClose, editPlan = null }) {
               <Textarea id="plan-about" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} className="min-h-[72px]" />
             </div>
           </div>
+          {allExercises.some((e) => !usesTribeSets(e)) && (
+            <div className="rounded-3xl bg-sun p-4 text-char">
+              <p className="text-base font-bold">Train it the Tribe way</p>
+              <p className="mt-0.5 text-[15px]">One warm-up, then two sets to complete failure, on every exercise in this plan.</p>
+              <Button size="sm" className="mt-3 w-full bg-char text-bone" onClick={applyTribeSets}>Change every exercise</Button>
+            </div>
+          )}
           {days.map((day, i) => (
             <DaySection key={i} day={day} index={i} onChange={(d) => updateDay(i, d)} onDelete={() => deleteDay(i)} />
           ))}

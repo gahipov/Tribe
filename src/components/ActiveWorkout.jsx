@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Check, ChevronLeft, ChevronRight, Minus, Plus, X } from "lucide-react";
+import { ArrowUp, Check, ChevronLeft, ChevronRight, Flame, Minus, Plus, X } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/api/supabaseClient";
@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { useWorkouts } from "@/hooks/useTribeData";
 import { useLightStatusBar } from "@/hooks/useStatusBar";
 import { saveWorkoutDraft, clearWorkoutDraft, resumeStartTime } from "@/lib/workoutDraft";
-import { buildWorkoutNotes, personalBests, volumeKg } from "@/lib/workouts";
+import { buildWorkoutNotes, personalBests, setText, volumeKg, warmupSets, workingLogs } from "@/lib/workouts";
 import { localDate } from "@/lib/nutrition";
 import { celebrate, tap } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
@@ -25,11 +25,31 @@ function getSuggested(exercise, history) {
         weight: found.weight_lbs || 0, // stored as kg despite field name
         reps: found.reps || exercise.reps_target,
         isProgression: didComplete,
-        setLogs: found.set_logs || null,
+        setLogs: workingLogs(found),
+        warmups: (found.set_logs || []).filter((s) => s.warmup),
       };
     }
   }
-  return { weight: 0, reps: exercise.reps_target, isProgression: false, setLogs: null };
+  return { weight: 0, reps: exercise.reps_target, isProgression: false, setLogs: [], warmups: [] };
+}
+
+// Warm-ups start at last time's warm-up weight, or about half the working weight.
+// Every set is { reps, weight, done }, plus warmup or failure where they apply.
+function plannedSets(exercise, last) {
+  const reps = last.reps || exercise.reps_target;
+  const half = Math.round(last.weight / 2 / 2.5) * 2.5;
+  const warmups = Array.from({ length: warmupSets(exercise) }, (_, i) => {
+    const before = last.warmups[i];
+    return { reps: before?.reps || exercise.reps_target, weight: before?.weight_kg ?? half, done: false, warmup: true };
+  });
+  const working = Array.from({ length: exercise.sets }, () => ({ reps, weight: last.weight || 0, done: false, failure: !!exercise.to_failure }));
+  return [...warmups, ...working];
+}
+
+function planText(exercise) {
+  const warmups = warmupSets(exercise);
+  const sets = `${exercise.sets} ${exercise.sets === 1 ? "set" : "sets"}${exercise.reps ? ` of ${exercise.reps}` : ""}${exercise.to_failure ? " to failure" : ""}`;
+  return [warmups ? `${warmups} warm-up${warmups > 1 ? "s" : ""}, then ${sets}` : sets, exercise.rest && `rest ${exercise.rest}`].filter(Boolean).join(" · ");
 }
 
 // "8-10" aims for the top of the range
@@ -150,6 +170,7 @@ export default function ActiveWorkout({ plan, day, draft, onSaved, onClose }) {
   const [progressionPrompted, setProgressionPrompted] = useState(draft?.progressionPrompted ?? {});
   const [summary, setSummary] = useState(null);
   const swipeStart = useRef(null);
+  const activeCard = useRef(null);
   useLightStatusBar("#1f4e5f");
 
   useEffect(() => {
@@ -187,17 +208,28 @@ export default function ActiveWorkout({ plan, day, draft, onSaved, onClose }) {
   });
   const current = exercises[exIdx];
   const last = getSuggested(current, history);
-  const sets = logs[exIdx] || Array.from({ length: current.sets }, () => ({ reps: last.reps || current.reps_target, weight: last.weight || 0, done: false }));
+  const sets = logs[exIdx] || plannedSets(current, last);
   const activeSet = sets.findIndex((s) => !s.done);
   const allDone = (i) => !!logs[i]?.length && logs[i].every((s) => s.done);
+  // Ready for more weight once every working set reached the top of the rep range
+  const hitTarget = (i) => allDone(i) && logs[i].filter((s) => !s.warmup).every((s) => s.reps >= exercises[i].reps_target);
+  const working = sets.filter((s) => !s.warmup).length;
+  const warmups = sets.length - working;
+  const setName = (i) => (sets[i].warmup ? (warmups > 1 ? `Warm-up ${i + 1}` : "Warm-up") : `Set ${i + 1 - warmups}`);
   const isLast = exIdx === exercises.length - 1;
   const showProgression = last.isProgression && last.weight > 0 && !progressionPrompted[exIdx] && !logs[exIdx];
 
   const setSets = (next) => setLogs((prev) => ({ ...prev, [exIdx]: next }));
 
-  // A new weight carries over to the sets still to come
+  // A new weight carries over to the sets of the same kind still to come
   const updateActive = (field, value) => setSets(sets.map((s, i) =>
-    i === activeSet || (field === "weight" && i > activeSet && !s.done) ? { ...s, [field]: value } : s));
+    i === activeSet || (field === "weight" && i > activeSet && !s.done && !s.warmup === !sets[activeSet].warmup) ? { ...s, [field]: value } : s));
+
+  // On small phones the rest timer would cover the next set, so bring it to the top
+  const setsDone = sets.filter((s) => s.done).length;
+  useEffect(() => {
+    if (setsDone > 0) activeCard.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [setsDone]);
 
   const finishSet = () => {
     tap();
@@ -209,10 +241,11 @@ export default function ActiveWorkout({ plan, day, draft, onSaved, onClose }) {
   };
   const undoSet = (i) => { setRest(null); setSets(sets.map((s, j) => (j === i ? { ...s, done: false } : s))); };
   const addSet = () => setSets([...sets, { ...sets[sets.length - 1], done: false }]);
+  const skipWarmup = () => { tap(); setSets(sets.filter((s) => !s.warmup || s.done)); };
   const removeSet = () => setSets(sets.slice(0, -1));
 
   const answerProgression = (accept) => {
-    if (accept) setSets(sets.map((s) => ({ ...s, weight: last.weight + 2.5 })));
+    if (accept) setSets(sets.map((s) => (s.warmup ? s : { ...s, weight: last.weight + 2.5 })));
     setProgressionPrompted((prev) => ({ ...prev, [exIdx]: true }));
   };
 
@@ -232,26 +265,29 @@ export default function ActiveWorkout({ plan, day, draft, onSaved, onClose }) {
 
   const handleFinish = () => {
     const saved = exercises.map((ex, i) => {
-      const done = (logs[i] || []).filter((s) => s.done);
+      const logged = (logs[i] || []).filter((s) => s.done);
+      const done = logged.filter((s) => !s.warmup);
       const lastSet = done[done.length - 1];
       return {
         name: ex.name,
         sets: done.length,
         reps: lastSet?.reps || ex.reps_target,
         weight_lbs: lastSet?.weight || 0, // holds kilograms, despite its name
-        set_logs: done.map(({ reps, weight }) => ({ reps, weight_kg: weight })),
+        set_logs: logged.map(({ reps, weight, warmup, failure }) => ({
+          reps, weight_kg: weight, ...(warmup && { warmup: true }), ...(failure && !warmup && { failure: true }),
+        })),
       };
     }).filter((ex) => ex.sets > 0);
 
     if (saved.length === 0) {
-      toast("Finish at least one set first.");
+      toast(Object.values(logs).some((l) => l.some((s) => s.done)) ? "Finish at least one set after your warm-up first." : "Finish at least one set first.");
       return;
     }
     saveMutation.mutate({
       date: localDate(),
       workout_type: "strength",
       duration_minutes: Math.round(elapsed / 60),
-      notes: buildWorkoutNotes(day.focus || day.day, exercises.filter((_, i) => allDone(i)).map((ex) => ex.name)),
+      notes: buildWorkoutNotes(day.focus || day.day, exercises.filter((_, i) => hitTarget(i)).map((ex) => ex.name)),
       exercises: saved,
     });
   };
@@ -282,22 +318,22 @@ export default function ActiveWorkout({ plan, day, draft, onSaved, onClose }) {
         <p className="mt-2 text-sm font-semibold text-bone/75">Exercise {exIdx + 1} of {exercises.length}</p>
         <h1 className="mt-1 line-clamp-2 font-display text-[34px] uppercase leading-[1.08]">{current.name}</h1>
         <p className="mt-1.5 text-[15px] text-bone/80">
-          {[`${current.sets} sets`, current.reps && `${current.reps} reps`, current.rest && `rest ${current.rest}`].filter(Boolean).join(" · ")}
+          {planText(current)}
         </p>
         {current.notes && <p className="mt-0.5 text-[15px] text-bone/80">{current.notes}</p>}
       </div>
 
       <div className="flex-1 overflow-y-auto rounded-t-[28px] bg-background text-foreground">
         <div className="mx-auto max-w-lg space-y-3 px-5 py-5">
-          {last.setLogs?.length > 0 && (
+          {last.setLogs.length > 0 && (
             <p className="px-1 text-[15px] text-muted-foreground">
-              Last time: <span className="font-semibold text-foreground">{last.setLogs.map((s) => (s.weight_kg > 0 ? `${s.weight_kg} × ${s.reps}` : s.reps)).join(", ")}</span>. Beat it.
+              Last time: <span className="font-semibold text-foreground">{last.setLogs.map(setText).join(", ")}</span>. Beat it.
             </p>
           )}
 
           {showProgression && (
             <div className="rounded-3xl bg-sun p-4 text-char">
-              <p className="flex items-start gap-2 text-[15px] font-semibold"><ArrowUp className="mt-0.5 h-5 w-5 flex-shrink-0" />You finished every set at {kg(last.weight)}. Go heavier?</p>
+              <p className="flex items-start gap-2 text-[15px] font-semibold"><ArrowUp className="mt-0.5 h-5 w-5 flex-shrink-0" />You hit every set at {kg(last.weight)}. Go heavier?</p>
               <div className="mt-3 flex gap-2">
                 <Button size="sm" className="flex-1 bg-char text-bone" onClick={() => answerProgression(true)}>Use {kg(last.weight + 2.5)}</Button>
                 <Button size="sm" className="flex-1 bg-char/10 text-char" onClick={() => answerProgression(false)}>Stay at {kg(last.weight)}</Button>
@@ -308,20 +344,28 @@ export default function ActiveWorkout({ plan, day, draft, onSaved, onClose }) {
           <ol className="space-y-2" data-testid="sets">
             {sets.map((set, i) => {
               if (i === activeSet) return (
-                <li key={i} className="rounded-3xl bg-card p-5">
-                  <p className="mb-3 text-center text-[15px] font-bold">Set {i + 1} of {sets.length}</p>
+                <li key={i} ref={activeCard} className="scroll-mt-3 rounded-3xl bg-card p-5">
+                  <p className="mb-3 text-center text-[15px] font-bold">{set.warmup ? setName(i) : `${setName(i)} of ${working}`}</p>
                   <div className="flex gap-5">
                     <Stepper label="kg" value={set.weight} step={2.5} min={0} decimal onChange={(v) => updateActive("weight", v)} />
                     <Stepper label="reps" value={set.reps} step={1} min={1} onChange={(v) => updateActive("reps", v)} />
                   </div>
+                  {set.warmup
+                    ? <button onClick={skipWarmup} className="mx-auto -mb-2 mt-2 block h-11 px-3 text-sm font-semibold text-muted-foreground">Skip the warm-up</button>
+                    : (
+                      <button role="switch" aria-checked={!!set.failure} onClick={() => { tap(); updateActive("failure", !set.failure); }} className={cn("mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[15px] font-semibold", set.failure ? "bg-primary text-bone" : "bg-secondary text-muted-foreground")}>
+                        <Flame className="h-5 w-5" />{set.failure ? "To failure" : "Not to failure"}
+                      </button>
+                    )}
                 </li>
               );
               return (
                 <li key={i} className={cn("flex h-14 items-center gap-3 rounded-2xl px-4", set.done ? "bg-card" : "border-[1.5px] border-char/10")}>
                   <span className={cn("flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold", set.done ? "bg-leaf text-bone" : "bg-secondary text-muted-foreground")}>
-                    {set.done ? <Check className="h-4 w-4" strokeWidth={3} /> : i + 1}
+                    {set.done ? <Check className="h-4 w-4" strokeWidth={3} /> : set.warmup ? "W" : i + 1 - warmups}
                   </span>
-                  <span className={cn("flex-1 text-base font-semibold tabular-nums", !set.done && "text-muted-foreground")}>{set.weight > 0 ? `${kg(set.weight)} × ${set.reps}` : `${set.reps} reps`}</span>
+                  <span className={cn("flex-1 text-base font-semibold tabular-nums", !set.done && "text-muted-foreground")}>{set.weight > 0 ? `${kg(set.weight)} × ${set.reps}` : `${set.reps} reps`}{set.warmup && <span className="ml-2 text-sm font-medium text-muted-foreground">warm-up</span>}</span>
+                  {set.failure && <Flame role="img" aria-label="To failure" className={cn("h-5 w-5 flex-shrink-0", set.done ? "text-primary" : "text-char/30")} />}
                   {set.done && <button onClick={() => undoSet(i)} className="-mr-2 h-11 px-2 text-sm font-semibold text-muted-foreground">Undo</button>}
                 </li>
               );
@@ -329,7 +373,7 @@ export default function ActiveWorkout({ plan, day, draft, onSaved, onClose }) {
           </ol>
           <div className="flex justify-center gap-6">
             <button onClick={addSet} className="h-11 text-sm font-semibold text-muted-foreground">Add a set</button>
-            {sets.length > 1 && !sets[sets.length - 1].done && <button onClick={removeSet} className="h-11 text-sm font-semibold text-muted-foreground">Remove a set</button>}
+            {working > 1 && !sets[sets.length - 1].done && <button onClick={removeSet} className="h-11 text-sm font-semibold text-muted-foreground">Remove a set</button>}
           </div>
         </div>
       </div>
@@ -340,7 +384,7 @@ export default function ActiveWorkout({ plan, day, draft, onSaved, onClose }) {
           <div className="flex items-center gap-2">
             <Button variant="secondary" size="icon" className="h-14 w-14" aria-label="Previous exercise" disabled={exIdx === 0} onClick={() => goTo(exIdx - 1)}><ChevronLeft /></Button>
             {activeSet >= 0
-              ? <Button size="lg" className="flex-1" onClick={finishSet}><Check strokeWidth={3} />Set {activeSet + 1} done</Button>
+              ? <Button size="lg" className="flex-1" onClick={finishSet}><Check strokeWidth={3} />{setName(activeSet)} done</Button>
               : isLast
                 ? <Button size="lg" className="flex-1" disabled={saveMutation.isPending} onClick={handleFinish}>Finish workout</Button>
                 : <Button size="lg" className="min-w-0 flex-1" onClick={() => goTo(exIdx + 1)}><span className="truncate">Next: {exercises[exIdx + 1].name}</span></Button>}
