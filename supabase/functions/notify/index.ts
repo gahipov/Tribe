@@ -1,4 +1,4 @@
-// Sends iPhone notifications: someone in your crew trained, asked, joined or invited you.
+// Sends iPhone notifications: someone in your tribe trained, asked, joined or invited you.
 // Secrets it needs: APNS_KEY (the whole .p8 file), APNS_KEY_ID, APNS_TEAM_ID.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -47,7 +47,7 @@ async function send({ token, title, body, path }: Push) {
         "apns-priority": "10",
         "apns-expiration": String(Math.floor(Date.now() / 1000) + 6 * 3600),
       },
-      body: JSON.stringify({ aps: { alert: { title, body }, sound: "default" }, path }),
+      body: JSON.stringify({ aps: { alert: { title: title.replace("in your crew", "in your tribe"), body }, sound: "default" }, path }), // the database still says crew
     });
     if (response.ok) { await response.body?.cancel(); return "sent"; }
     const { reason } = await response.json().catch(() => ({}));

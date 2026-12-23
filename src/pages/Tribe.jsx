@@ -126,7 +126,7 @@ export default function Tribe() {
       queryClient.invalidateQueries({ queryKey: ["crew"] });
       queryClient.invalidateQueries({ queryKey: ["incoming-buddy-requests"] });
       queryClient.invalidateQueries({ queryKey: ["accepted-buddies"] });
-      toast.success("They're in your crew");
+      toast.success("They're in your tribe");
     },
   });
 
@@ -321,7 +321,7 @@ export default function Tribe() {
             </Section>
           )}
           {acceptedBuddies.length > 0 && (
-            <Section title="Your crew" className="mb-8 mt-0">
+            <Section title="Your tribe" className="mb-8 mt-0">
               <Card className="divide-y divide-char/10">
                 {acceptedBuddies.map(buddy => (
                   <PersonRow key={buddy.id} person={buddy}><Button size="sm" variant="secondary" onClick={() => openInvite(buddy)}>Plan</Button></PersonRow>

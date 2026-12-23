@@ -94,7 +94,7 @@ export function InviteCatcher() {
       dropCode();
       const person = data?.[0];
       if (!person) toast.error("That invite doesn't work. Ask your friend for a new one.");
-      else if (person.already) toast.info(`${person.full_name || "Your friend"} is already in your crew.`);
+      else if (person.already) toast.info(`${person.full_name || "Your friend"} is already in your tribe.`);
       else setInvite({ ...person, code });
     };
     look();
@@ -111,7 +111,7 @@ export function InviteCatcher() {
     notify("accepted", data);
     for (const key of ["crew", "accepted-buddies", "incoming-buddy-requests", "buddy-requests"]) queryClient.invalidateQueries({ queryKey: [key] });
     setInvite(null);
-    toast.success(`${name} is in your crew`);
+    toast.success(`${name} is in your tribe`);
     navigate("/");
   };
 
@@ -123,7 +123,7 @@ export function InviteCatcher() {
           <DialogTitle>Train with {name}?</DialogTitle>
           <DialogDescription className="text-[15px]">You&apos;ll each see when the other trains or finishes their checklist. Never weight, food or progress photos.</DialogDescription>
         </DialogHeader>
-        <Button size="lg" disabled={busy} onClick={accept}>{busy && <Loader2 className="animate-spin" />}Add to my crew</Button>
+        <Button size="lg" disabled={busy} onClick={accept}>{busy && <Loader2 className="animate-spin" />}Add to my tribe</Button>
         <Button size="lg" variant="ghost" onClick={() => setInvite(null)}>Not now</Button>
       </DialogContent>
     </Dialog>

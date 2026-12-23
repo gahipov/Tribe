@@ -5,7 +5,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { localDate } from "@/lib/nutrition";
 import { loadCopy, saveCopy, saveRow } from "@/lib/offline";
 
-// Your crew and whether each of them trained or locked in today
+// Your tribe and whether each of them trained or locked in today
 export function useCrew() {
   const { user } = useAuth();
   const today = localDate();
@@ -29,7 +29,7 @@ export function useCrew() {
   return query;
 }
 
-// Tells your crew that the whole checklist is done, or that it isn't after all
+// Tells your tribe that the whole checklist is done, or that it isn't after all
 export function useShareLockedIn(userId, lockedIn, ready) {
   const today = localDate();
   useEffect(() => {

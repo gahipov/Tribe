@@ -55,7 +55,7 @@ function PushCard() {
   return (
     <div className="flex items-center gap-3 border-t border-char/[0.07] py-2 pl-4 pr-2">
       <Bell className="h-5 w-5 flex-shrink-0" strokeWidth={1.8} />
-      <p className="flex-1 text-sm font-medium leading-snug">Hear it when your crew trains</p>
+      <p className="flex-1 text-sm font-medium leading-snug">Hear it when your tribe trains</p>
       <Button size="sm" variant="secondary" onClick={turnOn}>Turn on</Button>
       <IconButton label="Not now" className="-ml-2 text-muted-foreground" onClick={close}><X /></IconButton>
     </div>
@@ -92,7 +92,7 @@ function PersonDialog({ person, onClose }) {
             <Button size="lg" onClick={() => navigate(`/tribe?tab=people&plan=${person.id}`)}>Plan a workout together</Button>
             {removing
               ? <Button size="lg" variant="destructive" onClick={remove}>Yes, remove {firstName(person)}</Button>
-              : <Button size="lg" variant="ghost" className="text-muted-foreground" onClick={() => setRemoving(true)}>Remove from your crew</Button>}
+              : <Button size="lg" variant="ghost" className="text-muted-foreground" onClick={() => setRemoving(true)}>Remove from your tribe</Button>}
           </>
         )}
       </DialogContent>
@@ -119,7 +119,7 @@ export default function Crew() {
           <ChevronRight className="h-5 w-5 text-muted-foreground" />
         </button>
       ) : (
-        <Section title="Your crew" className="mt-5" action={<span className="text-sm font-medium tabular-nums text-muted-foreground">{trained} of {people.length} trained today</span>}>
+        <Section title="Your tribe" className="mt-5" action={<span className="text-sm font-medium tabular-nums text-muted-foreground">{trained} of {people.length} trained today</span>}>
           <div className="overflow-hidden rounded-[24px] bg-card shadow-card">
             <div className="flex gap-1 overflow-x-auto px-3 pb-4 pt-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {people.map((p) => <Face key={p.id} person={p} onClick={() => setOpen(p)} />)}
