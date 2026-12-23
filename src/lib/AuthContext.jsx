@@ -28,6 +28,7 @@ export const AuthProvider = ({ children }) => {
   const [authChecked, setAuthChecked] = useState(!!remembered);
   const [appPublicSettings] = useState({});
   const [isPremium, setIsPremium] = useState(!!remembered?.isPremium);
+  const [paysForPro, setPaysForPro] = useState(false); // false when Pro was given by an admin
 
   useEffect(() => {
     // Get initial session
@@ -79,6 +80,7 @@ export const AuthProvider = ({ children }) => {
     setProfileStatus('loading');
     setIsAuthenticated(false);
     setIsPremium(false);
+    setPaysForPro(false);
   };
 
   const fetchProfile = async (userId) => {
@@ -90,6 +92,7 @@ export const AuthProvider = ({ children }) => {
     else setProfileStatus((status) => (status === 'ready' ? status : 'error'));
     await initRevenueCat(userId);
     const rcPremium = await getIsPremium();
+    setPaysForPro(rcPremium);
     // Offline, neither source can say that Pro has ended
     if (data || rcPremium) setIsPremium(rcPremium || !!data?.is_premium);
   };
@@ -101,6 +104,7 @@ export const AuthProvider = ({ children }) => {
   const refreshPremium = async () => {
     // Check RevenueCat first, fall back to Supabase is_premium field (for admin-granted pro)
     const rcPremium = await getIsPremium();
+    setPaysForPro(rcPremium);
     if (rcPremium) {
       setIsPremium(true);
       return true;
@@ -113,13 +117,6 @@ export const AuthProvider = ({ children }) => {
     }
     setIsPremium(false);
     return false;
-  };
-
-  // RC-only check — used after restorePurchases so DB is_premium can't cause false positives
-  const refreshPremiumRC = async () => {
-    const rcPremium = await getIsPremium();
-    setIsPremium(rcPremium);
-    return rcPremium;
   };
 
   const logout = async () => {
@@ -184,8 +181,8 @@ export const AuthProvider = ({ children }) => {
       checkAppState,
       updateProfile,
       refreshProfile,
+      paysForPro,
       refreshPremium,
-      refreshPremiumRC,
     }}>
       {children}
     </AuthContext.Provider>

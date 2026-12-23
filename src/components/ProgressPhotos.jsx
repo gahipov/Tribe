@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { differenceInCalendarDays, format, isSameYear } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -39,11 +39,24 @@ function gap(before, after) {
   return `${time}, ${kg === 0 ? "same weight" : `${kg > 0 ? "+" : ""}${kg} kg`}`;
 }
 
+// Photos run from the oldest on the left to the newest on the right, like the weight chart.
+// A long row opens at its newest end.
+function PhotoRow({ className, children }) {
+  const row = useRef(null);
+  useEffect(() => { row.current.scrollLeft = row.current.scrollWidth; }, []);
+  return <div ref={row} className={cn("-mx-5 flex gap-2 overflow-x-auto px-5", className)}>{children}</div>;
+}
+
 function Compare({ photos, start }) {
-  const [pair, setPair] = useState(start); // the dates on the left and on the right
+  const [pair, setPair] = useState(start); // the two dates, older on the left
   const [side, setSide] = useState(0);
   const shown = pair.map((date) => photos.find((p) => p.date === date));
-  const [before, after] = [...shown].sort((a, b) => a.date.localeCompare(b.date));
+  const [before, after] = shown;
+  const pick = (date) => {
+    const next = pair.map((d, i) => (i === side ? date : d)).sort();
+    setPair(next);
+    if (next[0] !== next[1]) setSide(next.indexOf(date));
+  };
 
   return (
     <>
@@ -61,38 +74,39 @@ function Compare({ photos, start }) {
       </div>
       <div>
         <p className="text-sm font-semibold">Pick the {side === 0 ? "left" : "right"} photo</p>
-        <div className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5">
+        <PhotoRow className="mt-2">
           {photos.map((p) => (
-            <button key={p.date} aria-pressed={pair[side] === p.date} aria-label={dayLabel(p)} onClick={() => setPair(pair.map((d, i) => (i === side ? p.date : d)))} className="w-16 flex-shrink-0">
+            <button key={p.date} aria-pressed={pair[side] === p.date} aria-label={dayLabel(p)} onClick={() => pick(p.date)} className="w-16 flex-shrink-0">
               <img src={p.photo_url} alt="" loading="lazy" className={cn("aspect-[3/4] w-full rounded-xl bg-secondary object-cover transition-opacity", pair[side] !== p.date && "opacity-50")} />
               <span className="mt-1 block text-center text-xs font-medium text-muted-foreground">{dayLabel(p)}</span>
             </button>
           ))}
-        </div>
+        </PhotoRow>
       </div>
     </>
   );
 }
 
-// `photos` are body measurements that have a photo, newest first
+// `photos` are body measurements that have a photo, oldest first
 export default function ProgressPhotos({ photos: saved }) {
   const photos = usePrivatePhotos(saved);
   const [open, setOpen] = useState(null); // the two dates to start with
   if (!photos.length) return null;
-  const oldest = photos[photos.length - 1].date;
+  const oldest = photos[0].date;
+  const newest = photos[photos.length - 1].date;
   const view = photos.find((p) => p.date === open?.[1]);
 
   return (
     <div className="mt-4">
-      <div className="-mx-5 flex gap-2 overflow-x-auto px-5">
+      <PhotoRow>
         {photos.map((p) => (
-          <button key={p.date} aria-label={`Open your photo from ${dayLabel(p)}`} onClick={() => setOpen(p.date === oldest ? [oldest, photos[0].date] : [oldest, p.date])} className="w-24 flex-shrink-0 text-left transition active:scale-95">
+          <button key={p.date} aria-label={`Open your photo from ${dayLabel(p)}`} onClick={() => setOpen([oldest, p.date === oldest ? newest : p.date])} className="w-24 flex-shrink-0 text-left transition active:scale-95">
             <img src={p.photo_url} alt="" loading="lazy" className="aspect-[3/4] w-full rounded-2xl bg-secondary object-cover" />
             <span className="mt-1 block text-[13px] font-medium text-muted-foreground">{dayLabel(p)}</span>
           </button>
         ))}
-      </div>
-      {photos.length > 1 && <Button variant="secondary" size="sm" className="mt-3 w-full" onClick={() => setOpen([oldest, photos[0].date])}>Compare first and latest</Button>}
+      </PhotoRow>
+      {photos.length > 1 && <Button variant="secondary" size="sm" className="mt-3 w-full" onClick={() => setOpen([oldest, newest])}>Compare first and latest</Button>}
       <Dialog open={!!open} onOpenChange={(o) => { if (!o) setOpen(null); }}>
         <DialogContent>
           {view && (photos.length > 1

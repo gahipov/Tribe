@@ -11,7 +11,7 @@ import PhotoInput from "@/components/PhotoInput";
 import { saveRow } from "@/lib/offline";
 import { useBodyMeasurements, useWorkouts } from "@/hooks/useTribeData";
 import { useAuth } from "@/lib/AuthContext";
-import { restorePurchases, isNative } from "@/lib/revenueCat";
+import { isNative, restorePurchases, storeName } from "@/lib/revenueCat";
 import { DEFAULT_PROTEIN_GOAL, localDate } from "@/lib/nutrition";
 import { WEEKLY_MINIMUM, weekStreak, workoutsThisWeek } from "@/lib/workouts";
 import { cn } from "@/lib/utils";
@@ -43,7 +43,7 @@ function RowLink({ href, children }) {
 const freshUrl = (bucket, path) => `${supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl}?v=${Date.now()}`;
 
 export default function Profile() {
-  const { user, logout, deleteAccount, updateProfile, isPremium, refreshPremiumRC } = useAuth();
+  const { user, logout, deleteAccount, updateProfile, isPremium, paysForPro, refreshPremium } = useAuth();
   const navigate = useNavigate();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [adminEmail, setAdminEmail] = useState("");
@@ -161,15 +161,16 @@ export default function Profile() {
   const handleRestore = async () => {
     if (!isNative()) {
       toast.info("Open the app on your phone to restore purchases.");
-      return false;
+      return;
     }
-    // restorePurchases contacts Apple/Google and returns RC entitlement result only
-    const isNowPremium = await restorePurchases();
-    // refreshPremiumRC uses RC result only — no DB fallback that could give false pro
-    await refreshPremiumRC();
-    if (isNowPremium) toast.success("Purchases restored");
-    else toast.info("No active subscription found.");
-    return isNowPremium;
+    try {
+      const restored = await restorePurchases();
+      await refreshPremium();
+      if (restored) toast.success("Purchases restored");
+      else toast.info(`No subscription found on this ${storeName()} account.`);
+    } catch {
+      toast.error(`Can't reach ${storeName()} right now. Try again.`);
+    }
   };
 
   const handleImageUpload = async (picked) => {
@@ -204,10 +205,11 @@ export default function Profile() {
   const streak = weekStreak(workouts);
   const thisWeek = workoutsThisWeek(workouts);
   const measured = bodyMeasurements.filter(m => m.weight_kg > 0);
-  const weightData = [...measured].reverse().map(m => ({ date: shortDate(m.date), weight: Number(m.weight_kg) }));
+  const oldestFirst = [...bodyMeasurements].reverse();
+  const weightData = oldestFirst.filter(m => m.weight_kg > 0).map(m => ({ date: shortDate(m.date), weight: Number(m.weight_kg) }));
   const latest = measured[0]?.weight_kg;
   const change = measured.length > 1 ? Math.round((latest - measured[measured.length - 1].weight_kg) * 10) / 10 : null;
-  const photos = bodyMeasurements.filter(m => m.photo_url);
+  const photos = oldestFirst.filter(m => m.photo_url);
   const mediaPosts = posts.filter(p => p.media_url);
   const go = (open) => () => { setSettingsOpen(false); open(true); };
 
@@ -318,7 +320,7 @@ export default function Profile() {
             <Row onClick={go(setGoalsOpen)} detail={`${user.protein_goal || DEFAULT_PROTEIN_GOAL} g`}>Protein target</Row>
           </Card>
           <Card className="flex-shrink-0 divide-y divide-char/10 bg-background">
-            {isPremium ? <Row onClick={go(setManageOpen)}>Manage subscription</Row> : <Row onClick={() => { setSettingsOpen(false); openUpgrade(); }}>Tribe Pro</Row>}
+            {isPremium ? <Row onClick={go(setManageOpen)} detail="On">Tribe Pro</Row> : <Row onClick={() => { setSettingsOpen(false); openUpgrade(); }}>Tribe Pro</Row>}
             <Row onClick={handleRestore}>Restore purchases</Row>
           </Card>
           {blockedUsers.length > 0 && (
@@ -354,13 +356,13 @@ export default function Profile() {
       <Dialog open={manageOpen && isPremium} onOpenChange={setManageOpen}>
         <DialogContent>
           <DialogHeader><DialogTitle>Tribe Pro is on</DialogTitle></DialogHeader>
-          <p className="text-[15px] text-muted-foreground">Change or cancel it in your phone's subscription settings. If you cancel, you keep Pro until the end of the period you paid for.</p>
-          <Button size="lg" variant="secondary" onClick={async () => {
+          <p className="text-[15px] text-muted-foreground">{paysForPro ? `Change or cancel it in your ${storeName()} subscription settings. If you cancel, you keep Pro until the end of the period you paid for.` : "Pro was given to this account, so there's nothing to pay or cancel."}</p>
+          {paysForPro && <Button size="lg" variant="secondary" onClick={async () => {
             setManageOpen(false);
             const { Browser } = await import("@capacitor/browser");
             const { Capacitor } = await import("@capacitor/core");
             await Browser.open({ url: Capacitor.getPlatform() === "android" ? "https://play.google.com/store/account/subscriptions" : "https://apps.apple.com/account/subscriptions" });
-          }}>Open subscription settings</Button>
+          }}>Open subscription settings</Button>}
         </DialogContent>
       </Dialog>
 

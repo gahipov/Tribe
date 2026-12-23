@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, Confirm, IconButton, Loading, Screen, ScreenHeader, Section, Segments, TextButton } from "@/components/Screen";
 import PlanSheet, { planSize } from "@/components/PlanSheet";
+import { ProBadge, useUpgradeModal } from "@/components/PremiumGate";
 import PlanEditor from "@/components/PlanEditor";
 import WorkoutFormDialog from "@/components/WorkoutFormDialog";
 import WorkoutHistory from "@/components/WorkoutHistory";
@@ -72,7 +73,7 @@ function CurrentPlan({ onOpen }) {
   );
 }
 
-function PlanRow({ plan, by, following, onClick }) {
+function PlanRow({ plan, by, following, locked, onClick }) {
   return (
     <button onClick={onClick} className="flex w-full items-center gap-3 p-4 text-left active:bg-secondary/60">
       <span className="min-w-0 flex-1">
@@ -81,7 +82,7 @@ function PlanRow({ plan, by, following, onClick }) {
       </span>
       {following
         ? <span className="flex items-center gap-1 text-sm font-semibold text-leaf"><Check className="h-4 w-4" strokeWidth={3} />Following</span>
-        : <ChevronRight className="h-5 w-5 flex-shrink-0 text-muted-foreground" />}
+        : locked ? <ProBadge /> : <ChevronRight className="h-5 w-5 flex-shrink-0 text-muted-foreground" />}
     </button>
   );
 }
@@ -95,7 +96,8 @@ export default function Workouts() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editPlan, setEditPlan] = useState(null);
   const queryClient = useQueryClient();
-  const { user } = useAuth();
+  const { user, isPremium } = useAuth();
+  const { openUpgrade, upgradeModal } = useUpgradeModal();
   const { start, plan: activePlan, followPlan, stopPlan } = useWorkoutSession();
   const { data: workouts = [], isLoading } = useWorkouts();
   const { data: myPlans = [], isLoading: plansLoading } = useMyPlans();
@@ -154,6 +156,9 @@ export default function Workouts() {
   const follow = (plan) => { followPlan(plan); setSheet(null); toast.success("Your next workout is ready"); };
   const own = sheet?.kind === "mine";
   const isActive = (plan) => activePlan?.id === plan.id;
+  // A programme someone already follows stays theirs if Pro ends
+  const isLocked = (plan) => !!plan?.pro && !isPremium && !isActive(plan);
+  const sheetLocked = isLocked(sheet?.plan);
 
   return (
     <Screen>
@@ -187,7 +192,7 @@ export default function Workouts() {
           )}
           <Section title="Ready-made plans">
             <Card className="divide-y divide-char/10">
-              {READY_MADE_PLANS.map((p) => <PlanRow key={p.id} plan={p} following={isActive(p)} onClick={() => setSheet({ plan: p, kind: "ready" })} />)}
+              {READY_MADE_PLANS.map((p) => <PlanRow key={p.id} plan={p} following={isActive(p)} locked={isLocked(p)} onClick={() => setSheet({ plan: p, kind: "ready" })} />)}
             </Card>
           </Section>
           {sharedPosts.length > 0 && (
@@ -215,8 +220,9 @@ export default function Workouts() {
         plan={sheet?.plan}
         following={sheet && isActive(sheet.plan)}
         onClose={() => setSheet(null)}
-        onStart={sheet?.kind !== "shared" ? (day, plan) => { setSheet(null); start(day, plan); } : undefined}
-        onFollow={sheet?.kind !== "shared" ? follow : undefined}
+        onUnlock={sheetLocked ? () => { setSheet(null); openUpgrade(); } : undefined}
+        onStart={sheet?.kind !== "shared" && !sheetLocked ? (day, plan) => { setSheet(null); start(day, plan); } : undefined}
+        onFollow={sheet?.kind !== "shared" && !sheetLocked ? follow : undefined}
         onStop={() => { stopPlan(); setSheet(null); }}
         onEdit={own ? openEditor : undefined}
         onShare={(plan) => shareMutation.mutate(plan)}
@@ -224,6 +230,7 @@ export default function Workouts() {
         onCopy={sheet?.kind === "shared" ? (plan) => copyMutation.mutate(plan) : undefined}
         busy={shareMutation.isPending || copyMutation.isPending}
       />
+      {upgradeModal}
       <WorkoutFormDialog open={formOpen} onOpenChange={setFormOpen} editWorkout={editWorkout} />
       <PlanEditor open={editorOpen} onClose={() => { setEditorOpen(false); setEditPlan(null); }} editPlan={editPlan} />
       <Confirm

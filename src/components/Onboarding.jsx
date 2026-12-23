@@ -13,7 +13,8 @@ import { proteinTarget } from "@/lib/nutrition";
 
 const INTERESTS = ["Lifting", "Surfing", "Hiking", "Running", "Walking", "Skating", "Calisthenics", "Swimming", "Cycling", "Martial arts", "Basketball", "Yoga"];
 
-export default function Onboarding({ onDone }) {
+// Saving the last step marks the profile as set up, and the app opens by itself
+export default function Onboarding() {
   const { user, updateProfile } = useAuth();
   const queryClient = useQueryClient();
   const initialName =
@@ -52,8 +53,6 @@ export default function Onboarding({ onDone }) {
     }
     queryClient.invalidateQueries({ queryKey: ["profile"] });
     toast.success(`Welcome to the Tribe, ${name.trim().split(" ")[0]}`);
-    setSaving(false);
-    onDone();
   };
 
   const steps = [

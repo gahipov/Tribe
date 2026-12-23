@@ -92,7 +92,7 @@ export async function drawDayCard({ wins, headline, date, name, share, photo, he
 
   if (photo) cover(ctx, photo, W, height);
   else {
-    const sky = paintSky(W, height, { progress: 0.35 + share * 0.65, horizon, sunX: 0.7 });
+    const sky = paintSky(W, height, { progress: share, horizon, sunX: 0.7 });
     if (sky) ctx.drawImage(sky, 0, 0);
     else {
       const g = ctx.createLinearGradient(0, 0, 0, height);

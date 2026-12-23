@@ -1,25 +1,34 @@
 import { useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Play } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Lock, Play } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
-import { COURSES, useLessonsDone } from "@/lib/courses";
+import { COURSES, canWatch, useLessonsDone } from "@/lib/courses";
 import { tap } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 import { Bar } from "@/components/Motion";
 import Lesson from "@/components/Lesson";
+import { ProBadge, useUpgradeModal } from "@/components/PremiumGate";
 import { Screen, ScreenHeader, Section } from "@/components/Screen";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export default function Learn() {
-  const { user } = useAuth();
+  const { user, isPremium } = useAuth();
+  const { openUpgrade, upgradeModal } = useUpgradeModal();
   const [done, mark] = useLessonsDone(user?.id);
   const [open, setOpen] = useState(null); // { course, lesson }
 
   const isDone = (lesson) => done.includes(lesson.id);
-  const all = COURSES.flatMap((course) => course.lessons.map((lesson) => ({ course, lesson })));
+  const locked = (c) => !canWatch(c, isPremium);
+  const all = COURSES.filter((c) => !locked(c)).flatMap((course) => course.lessons.map((lesson) => ({ course, lesson })));
   const next = all.find(({ lesson }) => !isDone(lesson));
   const { course, lesson } = open || {};
   const following = lesson && course.lessons[course.lessons.indexOf(lesson) + 1];
+
+  const openLesson = (l) => {
+    if (!locked(course)) { setOpen({ course, lesson: l }); return; }
+    setOpen(null);
+    openUpgrade();
+  };
 
   const finish = () => {
     tap();
@@ -49,11 +58,11 @@ export default function Learn() {
               <button key={c.id} onClick={() => setOpen({ course: c, lesson: null })} className={cn("course-cover block w-full rounded-[24px] p-5 text-left transition active:scale-[0.98]", c.color)}>
                 <span className="flex items-start justify-between gap-3">
                   <span className="font-display text-[38px] uppercase leading-none">{c.title}</span>
-                  <ChevronRight className="mt-1 h-6 w-6 flex-shrink-0" />
+                  {locked(c) ? <ProBadge className="mt-1" /> : <ChevronRight className="mt-1 h-6 w-6 flex-shrink-0" />}
                 </span>
                 <span className="mt-2 block text-[15px] opacity-85">{c.about}</span>
-                <span className="mt-6 block"><Bar share={finished / c.lessons.length} className="bg-sun" trackClassName="bg-white/20" /></span>
-                <span className="mt-2 block text-sm font-semibold">{finished} of {c.lessons.length} lessons done</span>
+                {!locked(c) && <span className="mt-6 block"><Bar share={finished / c.lessons.length} className="bg-sun" trackClassName="bg-white/20" /></span>}
+                <span className={cn("block text-sm font-semibold", locked(c) ? "mt-6" : "mt-2")}>{locked(c) ? `${c.lessons.length} lessons` : `${finished} of ${c.lessons.length} lessons done`}</span>
               </button>
             );
           })}
@@ -71,16 +80,18 @@ export default function Learn() {
               <ol className="divide-y divide-char/10 rounded-3xl bg-background px-4">
                 {course.lessons.map((l, i) => (
                   <li key={l.id}>
-                    <button onClick={() => setOpen({ course, lesson: l })} className="flex w-full items-center gap-3 py-3.5 text-left">
+                    <button onClick={() => openLesson(l)} className="flex w-full items-center gap-3 py-3.5 text-left">
                       <span className={cn("flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-sm font-bold", isDone(l) ? "bg-leaf text-bone" : "bg-secondary")}>
                         {isDone(l) ? <Check className="h-4 w-4" strokeWidth={3} aria-label="Done" /> : i + 1}
                       </span>
                       <span className="min-w-0 flex-1 text-base font-semibold">{l.title}</span>
                       {l.minutes > 0 && <span className="flex-shrink-0 text-sm text-muted-foreground">{l.minutes} min</span>}
+                      {locked(course) && <Lock className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-label="Pro" />}
                     </button>
                   </li>
                 ))}
               </ol>
+              {locked(course) && <Button size="lg" onClick={() => openLesson()}>Get Tribe Pro</Button>}
             </>
           )}
           {lesson && (
@@ -93,6 +104,7 @@ export default function Learn() {
           )}
         </DialogContent>
       </Dialog>
+      {upgradeModal}
     </Screen>
   );
 }

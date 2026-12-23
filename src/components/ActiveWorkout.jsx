@@ -166,7 +166,7 @@ function Summary({ day, elapsed, saved, bests, onClose }) {
 }
 
 export default function ActiveWorkout({ plan, day, draft, onSaved, onClose }) {
-  const { user } = useAuth();
+  const { user, isPremium } = useAuth();
   const { data: history = [] } = useWorkouts();
   const [exIdx, setExIdx] = useState(draft?.exIdx ?? 0);
   const [startTime] = useState(() => resumeStartTime(draft));
@@ -211,7 +211,7 @@ export default function ActiveWorkout({ plan, day, draft, onSaved, onClose }) {
     return { ...ex, sets: Math.max(1, parseInt(ex.sets) || 1), reps_target: target || 10 };
   });
   const current = exercises[exIdx];
-  const lesson = lessonFor(current.name);
+  const lesson = lessonFor(current.name, isPremium);
   const last = getSuggested(current, history);
   const sets = logs[exIdx] || plannedSets(current, last);
   const activeSet = sets.findIndex((s) => !s.done);

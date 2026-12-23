@@ -32,7 +32,7 @@ vec3 sky(vec2 q, float e, vec2 sun, float p) {
   float d = length(q - sun);
   c += vec3(1., .50, .20) * exp(-d * 3.2) * (.42 + .2 * p + .5 * flare);
   // Thin, wide cloud that catches the light near the sun
-  float n = fbm(vec2(q.x * 1.5 + time * .012, e * 7. - time * .004));
+  float n = fbm(vec2(q.x * 1.5 + time * .035, e * 7. - time * .008));
   float cloud = smoothstep(.5, .82, n) * smoothstep(.02, .25, e) * (1. - smoothstep(.75, 1.1, e));
   vec3 lit = mix(vec3(.46, .12, .13), vec3(1., .70, .42), exp(-d * 2.2));
   c = mix(c, lit, cloud * .5);
@@ -43,15 +43,16 @@ void main() {
   vec2 uv = gl_FragCoord.xy / size;
   float aspect = size.x / size.y, up = 1. - horizon;
   vec2 q = vec2(uv.x * aspect, uv.y);
-  vec2 sun = vec2(sunX * aspect, horizon + up * mix(-.02, .42, progress));
-  float radius = .088 * mix(1.15, 1., progress);
+  float p = mix(.55, 1., clamp(progress, 0., 1.)); // the light. Never darker than a clear dawn, or it looks like evening
+  vec2 sun = vec2(sunX * aspect, horizon + up * mix(.17, .44, progress)); // below 0 it is still under the sea
+  float radius = .088 * mix(1.15, 1., p);
   vec3 c;
   if (uv.y > horizon) {
-    c = sky(q, (uv.y - horizon) / up, sun, progress);
+    c = sky(q, (uv.y - horizon) / up, sun, p);
     float d = length(q - sun);
     float disc = 1. - smoothstep(radius - .008, radius + .006, d);
     c += vec3(1., .66, .30) * (exp(-max(0., d - radius) * 9.) * .34 + exp(-max(0., d - radius) * 34.) * .30);
-    c = mix(c, mix(vec3(1., .90, .62), vec3(1., .97, .86), progress), disc);
+    c = mix(c, mix(vec3(1., .90, .62), vec3(1., .97, .86), p), disc);
   } else {
     float z = (horizon - uv.y) / horizon;           // 0 far away, 1 at our feet
     float depth = .16 / (z + .05);
@@ -59,13 +60,13 @@ void main() {
     float ripple = noise(w * vec2(1., 2.) + vec2(time * .25, time * .8)) + .5 * noise(w * vec2(2.3, 4.4) - vec2(time * .35, -time * 1.1));
     ripple = ripple / 1.5 - .5;
     float mirrored = clamp(z * .8 + ripple * .22 * (z + .15), 0., 1.);
-    vec3 reflected = sky(vec2(q.x + ripple * .10, q.y), mirrored, vec2(sun.x, horizon + (sun.y - horizon) * .6), progress);
-    vec3 water = mix(vec3(.07, .16, .21), vec3(.12, .30, .37), progress);
+    vec3 reflected = sky(vec2(q.x + ripple * .10, q.y), mirrored, vec2(sun.x, horizon + (sun.y - horizon) * .6), p);
+    vec3 water = mix(vec3(.07, .16, .21), vec3(.12, .30, .37), p);
     c = mix(reflected * .92, water, smoothstep(0., .9, z) * .72 + .10);
     // The path of light under the sun, broken up by the waves
     float path = exp(-pow((q.x - sun.x) / (.07 + z * .20), 2.));
     float glint = smoothstep(.0, .24, ripple + .12 * path) * smoothstep(1.3, .2, z);
-    c += vec3(1., .74, .40) * path * (glint * .85 + .10) * (1. - smoothstep(.25, .95, z) * .85) * (.55 + .45 * progress + flare);
+    c += vec3(1., .74, .40) * path * (glint * .85 + .10) * (1. - smoothstep(.25, .95, z) * .85) * (.55 + .45 * p + flare);
   }
   // A soft line of haze where the sea meets the sky
   c = mix(c, vec3(1., .70, .44), .30 * exp(-abs(uv.y - horizon) * 60.));
@@ -126,8 +127,9 @@ export function paintSky(width, height, { progress, horizon, sunX }) {
 }
 
 const FRAME_MS = 1000 / 30;
+const UNDER_THE_SEA = -1.3;
 
-// `progress` runs from 0 (sun on the horizon) to 1 (morning). `horizon`, `sunX` and
+// `progress` runs from 0 (the sun just clear of the sea) to 1 (morning). `horizon`, `sunX` and
 // `fade` are shares of the picture; `fade` melts its lower edge into the page.
 export default function Sky({ progress = 0.5, horizon = 0.4, sunX = 0.72, fade = 0, className }) {
   const canvasRef = useRef(null);
@@ -160,7 +162,7 @@ export default function Sky({ progress = 0.5, horizon = 0.4, sunX = 0.72, fade =
 
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const started = performance.now();
-    let shown = still ? target.current : Math.max(0, target.current - 0.3); // comes up a little on arrival
+    let shown = still ? target.current : UNDER_THE_SEA; // comes up on arrival
     let flare = 0;
     let last = started;
     let frame = 0;
@@ -172,7 +174,7 @@ export default function Sky({ progress = 0.5, horizon = 0.4, sunX = 0.72, fade =
       if (still) shown = target.current;
       else {
         if (target.current === 1 && shown < 0.97) flare = 1;
-        shown += (target.current - shown) * (1 - Math.exp(-dt * 2.2));
+        shown += (target.current - shown) * (1 - Math.exp(-dt * 1.8 * Math.min(1, (now - started) / 900)));
         flare *= Math.exp(-dt * 0.9);
       }
       gl.uniform2f(uniforms.size, canvas.width, canvas.height);

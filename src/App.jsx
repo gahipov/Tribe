@@ -3,7 +3,7 @@ import { Toaster } from "@/components/ui/sonner"
 import { UploadProvider } from "@/lib/uploadContext"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
-import { BrowserRouter as Router, Route, Routes, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Route, Routes, Navigate, useLocation } from 'react-router-dom';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import ProtectedRoute from '@/components/ProtectedRoute';
@@ -59,12 +59,13 @@ class ErrorBoundary extends Component {
 const AuthenticatedApp = () => {
   const { isLoadingAuth, authChecked, isAuthenticated, onboardingDone, profileStatus } = useAuth();
   const [showTour, setShowTour] = useState(false);
+  const { pathname } = useLocation();
 
+  // The tour points at things on Today, so it waits until that is on screen
+  const onToday = isAuthenticated && onboardingDone && pathname === "/";
   useEffect(() => {
-    if (onboardingDone && !localStorage.getItem("tribe_tour_done")) {
-      setShowTour(true);
-    }
-  }, [onboardingDone]);
+    if (onToday && !localStorage.getItem("tribe_tour_done")) setShowTour(true);
+  }, [onToday]);
 
   if (isLoadingAuth || !authChecked) return <Splash />;
   if (isAuthenticated && profileStatus === "loading") return <Splash />;
@@ -73,15 +74,18 @@ const AuthenticatedApp = () => {
   }
 
   if (isAuthenticated && !onboardingDone) {
-    return <Onboarding onDone={() => window.location.reload()} />;
+    return <Onboarding />;
   }
+
+  // Someone who just signed up is still on the sign-up address, so send them into the app
+  const signedOutOnly = (page) => (isAuthenticated ? <Navigate to="/" replace /> : page);
 
   return (
     <>
       <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/login" element={signedOutOnly(<Login />)} />
+        <Route path="/register" element={signedOutOnly(<Register />)} />
+        <Route path="/forgot-password" element={signedOutOnly(<ForgotPassword />)} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
           <Route element={<Layout />}>

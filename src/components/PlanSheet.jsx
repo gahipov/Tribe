@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, Pencil, Play, Share2, Trash2 } from "lucide-react";
+import { ChevronDown, Lock, Pencil, Play, Share2, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { countSets, setStyle } from "@/lib/workouts";
@@ -11,16 +11,16 @@ export const planSize = (plan) => {
   return `${days} ${days === 1 ? "day" : "days"} · ${exercises} exercises`;
 };
 
-function Day({ day, open, onToggle, onStart }) {
+function Day({ day, open, onToggle, onStart, locked }) {
   const exercises = day.exercises || [];
   return (
     <div className="rounded-3xl bg-background">
-      <button aria-expanded={open} onClick={onToggle} className="flex w-full items-center gap-3 p-4 text-left">
+      <button aria-expanded={open} disabled={locked} onClick={onToggle} className="flex w-full items-center gap-3 p-4 text-left">
         <span className="min-w-0 flex-1">
           <span className="block text-base font-bold">{day.focus || day.day}</span>
           <span className="block text-sm text-muted-foreground">{day.focus ? `${day.day} · ` : ""}{exercises.length} exercises · {countSets(exercises)} sets</span>
         </span>
-        <ChevronDown className={cn("h-5 w-5 flex-shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
+        {locked ? <Lock className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-label="Pro" /> : <ChevronDown className={cn("h-5 w-5 flex-shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />}
       </button>
       {open && (
         <div className="px-4 pb-4">
@@ -43,7 +43,8 @@ function Day({ day, open, onToggle, onStart }) {
 }
 
 // One plan, opened from any list. The buttons depend on whose plan it is.
-export default function PlanSheet({ plan, following, onClose, onStart, onFollow, onStop, onEdit, onShare, onDelete, onCopy, busy }) {
+// `onUnlock` is there when the plan needs Pro: it shows the days, but not what's in them.
+export default function PlanSheet({ plan, following, onClose, onStart, onFollow, onStop, onEdit, onShare, onDelete, onCopy, onUnlock, busy }) {
   const [openDay, setOpenDay] = useState(null);
   return (
     <Dialog open={!!plan} onOpenChange={(o) => { if (!o) { setOpenDay(null); onClose(); } }}>
@@ -55,13 +56,14 @@ export default function PlanSheet({ plan, following, onClose, onStart, onFollow,
               <p className="text-sm font-medium text-muted-foreground">{planSize(plan)}</p>
             </DialogHeader>
             {plan.description && <p className="-mt-1 text-[15px]">{plan.description}</p>}
+            {onUnlock && <Button size="lg" onClick={onUnlock}>Get Tribe Pro</Button>}
             {onFollow && (following
               ? <Button variant="secondary" onClick={onStop}>Stop following this plan</Button>
               : <Button size="lg" disabled={!plan.days?.length} onClick={() => onFollow(plan)}>Follow this plan</Button>)}
             {onCopy && <Button size="lg" disabled={busy} onClick={() => onCopy(plan)}>Save to my plans</Button>}
             <div className="space-y-2">
               {(plan.days || []).map((day, i) => (
-                <Day key={i} day={day} open={openDay === i} onToggle={() => setOpenDay(openDay === i ? null : i)} onStart={onStart && ((d) => onStart(d, plan))} />
+                <Day key={i} day={day} locked={!!onUnlock} open={openDay === i} onToggle={() => setOpenDay(openDay === i ? null : i)} onStart={onStart && ((d) => onStart(d, plan))} />
               ))}
             </div>
             {onEdit && (
