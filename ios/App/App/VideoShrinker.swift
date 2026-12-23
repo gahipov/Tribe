@@ -1,13 +1,13 @@
 import AVFoundation
 
-/// Makes a video small enough to post while it still looks sharp on a phone: up to 1080p,
+/// Makes a video small enough to post while it still looks good on a phone: up to 720p,
 /// 30 pictures a second, H.264 so that every phone can play it. The place it was filmed is left out.
 enum VideoShrinker {
     enum Failure: Error { case noVideo, stopped }
 
-    private static let shortSide = 1080.0
-    private static let longSide = 1920.0
-    private static let bitsPerSecond = 4_500_000.0 // at 1080p, less for smaller pictures
+    private static let shortSide = 720.0
+    private static let longSide = 1280.0
+    private static let bitsPerSecond = 2_500_000.0 // at 720p, less for smaller pictures
     private static let picturesPerSecond: Int32 = 30
 
     static func seconds(of source: URL) async throws -> Double {
