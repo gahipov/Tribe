@@ -3,6 +3,7 @@ import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { supabase } from '@/api/supabaseClient';
 import { getIsPremium, initRevenueCat } from '@/lib/revenueCat';
 import { clearCopies, sync } from '@/lib/offline';
+import { stopPush } from '@/lib/push';
 import { queryClientInstance } from '@/lib/query-client';
 
 // The signed-in account as last seen, so the app opens at once and without internet
@@ -120,6 +121,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = async () => {
+    await stopPush();
     await supabase.auth.signOut();
     forgetAccount();
   };

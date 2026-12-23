@@ -8,6 +8,7 @@ import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import Onboarding from '@/components/Onboarding';
+import { InviteCatcher } from '@/components/InviteDialog';
 import Sky from '@/components/Sky';
 import { TribeLogo } from '@/components/TribeLogo';
 import { Button } from '@/components/ui/button';
@@ -119,6 +120,7 @@ function App() {
               <ErrorBoundary>
                 <UploadProvider>
                   <AuthenticatedApp />
+                  <InviteCatcher />
                   <Toaster />
                 </UploadProvider>
               </ErrorBoundary>

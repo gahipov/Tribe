@@ -4,6 +4,8 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/api/supabaseClient";
+import { notify } from "@/lib/notify";
+import { localDate } from "@/lib/nutrition";
 import { queryClientInstance } from "@/lib/query-client";
 
 const QUEUE_KEY = "tribe_outbox";
@@ -169,6 +171,7 @@ export async function sync() {
       drop(op.key);
       settle(op.key);
       queryClientInstance.invalidateQueries({ queryKey: [op.table] });
+      if (op.table === "workouts" && op.type === "insert" && op.row.date === localDate()) notify("trained", op.row.date);
     }
   } finally {
     sending = false;

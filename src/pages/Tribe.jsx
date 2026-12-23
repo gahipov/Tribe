@@ -1,10 +1,13 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
-import { CalendarDays, Check, Loader2, MapPin, MessageCircle, Plus, Search, Users, X } from "lucide-react";
+import { CalendarDays, Check, Loader2, MapPin, MessageCircle, Plus, Search, UserPlus, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/api/supabaseClient";
+import { newId } from "@/lib/offline";
 import { useAuth } from "@/lib/AuthContext";
+import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { Avatar, Card, Confirm, EmptyState, IconButton, Loading, Screen, ScreenHeader, Section, Segments } from "@/components/Screen";
 import { Button } from "@/components/ui/button";
@@ -14,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import CreatePostDialog from "@/components/CreatePostDialog";
 import Feed from "@/components/Feed";
+import InviteDialog from "@/components/InviteDialog";
 import TribeChat from "@/components/TribeChat";
 
 const TABS = [{ id: "feed", label: "Feed" }, { id: "people", label: "People" }, { id: "groups", label: "Groups" }, { id: "events", label: "Events" }];
@@ -45,7 +49,11 @@ const RADIUS_OPTIONS=[5,15,50,999], RADIUS_LABELS=["5 km","15 km","50 km","Any"]
 
 export default function Tribe() {
   const { user } = useAuth();
-  const [tab, setTab] = useState("feed");
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("tab");
+  const tab = TABS.some(t => t.id === asked) ? asked : "feed";
+  const setTab = (id) => setParams({ tab: id }, { replace: true });
+  const [inviting, setInviting] = useState(false);
   const [search, setSearch] = useState("");
   const [sentRequests, setSentRequests] = useState(new Set());
   const [myLocation, setMyLocation] = useState(null);
@@ -107,13 +115,17 @@ export default function Tribe() {
   });
 
   const acceptRequestMutation = useMutation({
-    mutationFn: async (id) => {
-      await supabase.from('buddy_requests').update({ status: 'accepted' }).eq('id', id).eq('to_user_id', user.id);
+    mutationFn: async ({ id }) => {
+      const { error } = await supabase.from('buddy_requests').update({ status: 'accepted' }).eq('id', id).eq('to_user_id', user.id);
+      if (error) throw error;
     },
-    onSuccess: () => {
+    onError: () => toast.error("Couldn't accept that. Try again."),
+    onSuccess: (_, { from_user_id }) => {
+      notify("accepted", from_user_id);
+      queryClient.invalidateQueries({ queryKey: ["crew"] });
       queryClient.invalidateQueries({ queryKey: ["incoming-buddy-requests"] });
       queryClient.invalidateQueries({ queryKey: ["accepted-buddies"] });
-      toast.success("You're buddies now");
+      toast.success("They're in your crew");
     },
   });
 
@@ -150,8 +162,10 @@ export default function Tribe() {
       });
       if (error) throw error;
     },
+    onError: () => toast.error("Couldn't send that. Try again."),
     onSuccess: (_, { profile }) => {
       setSentRequests(prev => new Set([...prev, profile.id]));
+      notify("request", profile.id);
       queryClient.invalidateQueries({ queryKey: ["buddy-requests"] });
       setConnectPending(null);
       setConnectMessage(FIRST_MESSAGE);
@@ -227,12 +241,15 @@ export default function Tribe() {
   const createEventMutation = useMutation({
     mutationFn: async () => {
       const event_date = new Date(`${eventForm.event_date}T${eventForm.event_time || "09:00"}`).toISOString();
-      const { error } = await supabase.from("workout_events").insert({ title: eventForm.title, description: eventForm.description, gym_name: eventForm.gym_name, event_date, creator_id: user.id, creator_name: user.full_name || "Tribe member", creator_image: user.profile_image || "" });
+      const id = newId();
+      const { error } = await supabase.from("workout_events").insert({ id, ...(inviteBuddy && { invited_user_id: inviteBuddy.id }), title: eventForm.title, description: eventForm.description, gym_name: eventForm.gym_name, event_date, creator_id: user.id, creator_name: user.full_name || "Tribe member", creator_image: user.profile_image || "" });
       if (error) throw error;
+      return id;
     },
-    onSuccess: () => {
+    onSuccess: (id) => {
+      if (inviteBuddy) notify("event", id);
       queryClient.invalidateQueries({ queryKey: ["workout_events"] });
-      toast.success(inviteBuddy ? `Done. ${inviteBuddy.full_name || "Your buddy"} can see it in Events.` : "Event created");
+      toast.success(inviteBuddy ? `${inviteBuddy.full_name || "Your friend"} is invited. Only the two of you see it.` : "Event created");
       setEventForm({ title: "", description: "", gym_name: "", event_date: "", event_time: "" });
       setEventDialogOpen(false);
       setInviteBuddy(null);
@@ -262,14 +279,24 @@ export default function Tribe() {
 
   const openInvite = (buddy) => {
     setInviteBuddy(buddy);
-    setEventForm(f => ({ ...f, title: `Workout with ${buddy.full_name || "a buddy"}`, gym_name: buddy.gym_name || "" }));
+    setEventForm(f => ({ ...f, title: `Workout with ${buddy.full_name || "a friend"}`, gym_name: buddy.gym_name || "" }));
     setEventDialogOpen(true);
   };
+
+  // "Plan a workout together", from someone's face on Today
+  const planWith = params.get("plan");
+  useEffect(() => {
+    const buddy = planWith && profiles.find(p => p.id === planWith);
+    if (!buddy) return;
+    openInvite(buddy);
+    setParams({ tab: "events" }, { replace: true });
+  }, [planWith, profiles]);
 
   return (
     <Screen>
       <ScreenHeader title="Tribe">
         {tab === "feed" && <CreatePostDialog />}
+        {tab === "people" && <Button size="sm" onClick={() => setInviting(true)}><UserPlus />Invite</Button>}
         {tab === "groups" && <Button size="sm" onClick={() => setTribeDialogOpen(true)}><Plus />New group</Button>}
         {tab === "events" && <Button size="sm" onClick={() => { setInviteBuddy(null); setEventDialogOpen(true); }}><Plus />New event</Button>}
       </ScreenHeader>
@@ -285,17 +312,17 @@ export default function Tribe() {
                 {incomingRequests.map(req => (
                   <PersonRow key={req.id} person={req.profiles || {}} note={req.message}>
                     <IconButton label="Decline" className="bg-secondary" onClick={() => declineRequestMutation.mutate(req.id)}><X /></IconButton>
-                    <IconButton label="Accept" className="bg-primary text-bone active:bg-primary" onClick={() => acceptRequestMutation.mutate(req.id)}><Check /></IconButton>
+                    <IconButton label="Accept" className="bg-primary text-bone active:bg-primary" onClick={() => acceptRequestMutation.mutate(req)}><Check /></IconButton>
                   </PersonRow>
                 ))}
               </Card>
             </Section>
           )}
           {acceptedBuddies.length > 0 && (
-            <Section title="Your buddies" className="mb-8 mt-0">
+            <Section title="Your crew" className="mb-8 mt-0">
               <Card className="divide-y divide-char/10">
                 {acceptedBuddies.map(buddy => (
-                  <PersonRow key={buddy.id} person={buddy}><Button size="sm" variant="secondary" onClick={() => openInvite(buddy)}>Invite</Button></PersonRow>
+                  <PersonRow key={buddy.id} person={buddy}><Button size="sm" variant="secondary" onClick={() => openInvite(buddy)}>Plan</Button></PersonRow>
                 ))}
               </Card>
             </Section>
@@ -392,7 +419,7 @@ export default function Tribe() {
                 <div className="mt-4 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <div className="flex -space-x-2">{rsvps.slice(0, 4).map(r => <Avatar key={r.user_id} src={r.user_image} name={r.user_name} className="h-8 w-8 border-2 border-card text-xs" />)}</div>
-                    <span className="text-sm font-medium text-muted-foreground">{rsvps.length ? `${rsvps.length} going` : `By ${isCreator ? "you" : event.creator_name}`}</span>
+                    <span className="text-sm font-medium text-muted-foreground">{rsvps.length ? `${rsvps.length} going` : event.invited_user_id ? (isCreator ? "Waiting for their answer" : `${event.creator_name} invited you`) : `By ${isCreator ? "you" : event.creator_name}`}</span>
                   </div>
                   {!isCreator && (isGoing
                     ? <Button size="sm" variant="secondary" onClick={() => cancelRsvpMutation.mutate(event.id)}><Check />Going</Button>
@@ -404,6 +431,7 @@ export default function Tribe() {
         </div>
       ))}
 
+      <InviteDialog open={inviting} onOpenChange={setInviting} />
       <TribeChat tribe={selectedTribe} open={!!selectedTribe} onClose={() => setSelectedTribe(null)} />
       <Confirm open={!!deleteEvent} onClose={() => setDeleteEvent(null)} title="Delete this event?" text="Everyone who is going loses it too." onConfirm={() => { deleteEventMutation.mutate(deleteEvent.id); setDeleteEvent(null); }} />
 
@@ -419,7 +447,7 @@ export default function Tribe() {
 
       <Dialog open={eventDialogOpen} onOpenChange={open => { setEventDialogOpen(open); if (!open) setInviteBuddy(null); }}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{inviteBuddy ? `Train with ${inviteBuddy.full_name || "a buddy"}` : "New event"}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{inviteBuddy ? `Train with ${inviteBuddy.full_name || "a friend"}` : "New event"}</DialogTitle></DialogHeader>
           <div><Label htmlFor="e-title">What are you doing?</Label><Input id="e-title" value={eventForm.title} onChange={e => setEventForm(f => ({ ...f, title: e.target.value }))} placeholder="Back and biceps" /></div>
           <div className="grid grid-cols-[1fr_8rem] gap-3">
             <div className="min-w-0"><Label htmlFor="e-date">Date</Label><Input id="e-date" type="date" value={eventForm.event_date} onChange={e => setEventForm(f => ({ ...f, event_date: e.target.value }))} /></div>

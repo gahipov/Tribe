@@ -4,6 +4,7 @@ import { format, subDays } from "date-fns";
 import { Check, Minus, Play, Plus } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { useMeals, useWorkouts } from "@/hooks/useTribeData";
+import { useCrew, useShareLockedIn } from "@/hooks/useCrew";
 import { useLightStatusBar } from "@/hooks/useStatusBar";
 import { useWorkoutSession } from "@/lib/workoutSession";
 import { HABITS, WATER_STEPS, isHabitDone, lockedCount, useDayLog } from "@/lib/dayLog";
@@ -14,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { Avatar, IconButton, Section } from "@/components/Screen";
 import { Button } from "@/components/ui/button";
 import LogMealDialog from "@/components/LogMealDialog";
+import Crew from "@/components/Crew";
 import MoveCard from "@/components/MoveCard";
 import { Bar, Count, Tick } from "@/components/Motion";
 import ShareDay from "@/components/ShareDay";
@@ -131,7 +133,9 @@ function WeekStrip({ days }) {
 
 export default function Today() {
   const { user } = useAuth();
-  const { data: meals = [] } = useMeals();
+  const { data: loadedMeals } = useMeals();
+  const meals = loadedMeals || [];
+  const crew = useCrew();
   const { data: workouts = [] } = useWorkouts();
   const [log, update] = useDayLog(user?.id);
   const [mealOpen, setMealOpen] = useState(false);
@@ -146,6 +150,7 @@ export default function Today() {
   const water = day.water || 0;
   const count = lockedCount(day, protein >= goal);
   const left = HABITS.length - count;
+  useShareLockedIn(user?.id, left === 0, !!loadedMeals && !!crew.data);
 
   const week = Array.from({ length: 7 }, (_, i) => {
     const date = subDays(now, 6 - i);
@@ -187,6 +192,7 @@ export default function Today() {
 
       <div className="settle relative mx-auto -mt-16 max-w-lg px-5 pb-10 md:-mt-24">
         <NextWorkout todaysWorkout={workouts.find((w) => w.date === today && !isMovement(w))} />
+        <Crew />
         <Section title="Today's checklist" className="mt-5" action={<span className="text-sm font-medium tabular-nums text-muted-foreground">{count} of {HABITS.length} done</span>}>
           <ul className="divide-y divide-char/[0.07] overflow-hidden rounded-[24px] bg-card shadow-card">
             {HABITS.map((h) => <li key={h.id}>{renderHabit(h)}</li>)}

@@ -18,6 +18,9 @@ const config: CapacitorConfig = {
       iosSpinnerStyle: 'small',
       spinnerColor: '#ffd23f',
     },
+    PushNotifications: {
+      presentationOptions: ["alert", "sound"], // also while the app is open
+    },
     StatusBar: {
       style: 'LIGHT', // dark text, for the light background
       backgroundColor: '#f4efe6',
