@@ -24,7 +24,10 @@ enum VideoShrinker {
         composition.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
         composition.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
         let slowest = CMTime(value: 1, timescale: picturesPerSecond)
-        if composition.frameDuration < slowest { composition.frameDuration = slowest }
+        if composition.frameDuration < slowest {
+            composition.frameDuration = slowest
+            composition.sourceTrackIDForFrameTiming = kCMPersistentTrackID_Invalid // or it keeps the video's own timing
+        }
 
         let size = composition.renderSize
         let scale = min(1, shortSide / min(size.width, size.height), longSide / max(size.width, size.height))
