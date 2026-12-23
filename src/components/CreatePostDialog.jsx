@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Camera, Image, Loader2, Plus, Video, X } from "lucide-react";
 import { toast } from "sonner";
-import { isNative, isVideo, MAX_VIDEO_SECONDS, mediaMessage, prepareMedia, recordVideo, takePhoto } from "@/lib/media";
+import { chooseMedia, isAndroid, isNative, isVideo, MAX_VIDEO_SECONDS, mediaMessage, prepareMedia, recordVideo, takePhoto } from "@/lib/media";
 import { newId } from "@/lib/offline";
 import { usePost } from "@/lib/usePost";
 import { Button } from "@/components/ui/button";
@@ -12,13 +12,13 @@ import { Textarea } from "@/components/ui/textarea";
 const SOURCES = [
   { label: "Photo", icon: Camera, accept: "image/*", open: takePhoto },
   { label: "Video", icon: Video, accept: "video/*", open: recordVideo },
-  { label: "Library", icon: Image, accept: "image/*,video/*" },
+  { label: "Library", icon: Image, accept: "image/*,video/*", open: isNative && !isAndroid ? chooseMedia : undefined, library: true },
 ];
 
 const tile = "flex h-[84px] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl bg-secondary text-sm font-semibold transition active:scale-95";
 
-// In the app, Photo and Video open the phone's own camera. In a browser, a file input does.
-function Source({ label, icon: Icon, accept, open, onFile }) {
+// In the app these open the phone's own camera and library. In a browser, a file input does.
+function Source({ label, icon: Icon, accept, open, library, onFile }) {
   const inside = <><Icon className="h-6 w-6" strokeWidth={1.8} />{label}</>;
   const shoot = async () => {
     try {
@@ -32,7 +32,7 @@ function Source({ label, icon: Icon, accept, open, onFile }) {
   return (
     <label className={tile}>
       {inside}
-      <input type="file" accept={accept} capture={open ? "environment" : undefined} aria-label={label} className="sr-only" onChange={(e) => {
+      <input type="file" accept={accept} capture={library ? undefined : "environment"} aria-label={label} className="sr-only" onChange={(e) => {
         const file = e.target.files?.[0];
         e.target.value = "";
         if (file) onFile(file);
@@ -104,7 +104,7 @@ export default function CreatePostDialog() {
             <button onClick={() => setMedia(null)} aria-label="Remove" className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-char/70 text-bone"><X className="h-5 w-5" /></button>
           </div>
         ) : busy === "reading" ? (
-          <div role="status" aria-label="Opening your file" className="flex h-[84px] items-center justify-center rounded-2xl bg-secondary"><Loader2 className="h-6 w-6 animate-spin" /></div>
+          <div role="status" className="flex h-[84px] items-center justify-center gap-2.5 rounded-2xl bg-secondary text-[15px] font-medium"><Loader2 className="h-5 w-5 animate-spin" />Getting it ready</div>
         ) : (
           <div>
             <div className="grid grid-cols-3 gap-2">
