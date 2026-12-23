@@ -1,5 +1,6 @@
 import { format } from "date-fns";
 import { paintSky } from "@/components/Sky";
+import { BOLT, LOGO, WORD } from "@/lib/logo";
 
 const W = 1080;
 const PAD = 84;
@@ -25,16 +26,17 @@ function fit(ctx, text, width) {
   return `${cut.trimEnd()}…`;
 }
 
-function logo(ctx, x, y, size) {
-  ctx.font = `400 ${size}px Anton, Impact, sans-serif`;
-  ctx.letterSpacing = "0px";
+// Letters `height` tall, standing on the line at y
+function logo(ctx, x, y, height) {
+  const scale = height / LOGO.capHeight;
+  ctx.save();
+  ctx.translate(x - LOGO.left * scale, y - LOGO.baseline * scale);
+  ctx.scale(scale, scale);
   ctx.fillStyle = BONE;
-  ctx.fillText("TRIBE", x, y);
-  const r = size * 0.1;
+  ctx.fill(new Path2D(WORD), "evenodd");
   ctx.fillStyle = SUN;
-  ctx.beginPath();
-  ctx.arc(x + ctx.measureText("TRIBE").width + size * 0.05 + r, y - r, r, 0, 7);
-  ctx.fill();
+  ctx.fill(new Path2D(BOLT));
+  ctx.restore();
 }
 
 function drawTick(ctx, x, y, r) {
@@ -73,7 +75,7 @@ const ROW = 104;
 
 // Draws the day as one picture. 1350 high suits the feed, 1920 a story.
 export async function drawDayCard({ wins, headline, date, name, share, photo, height = 1350 }) {
-  await Promise.all([document.fonts.load(`700 60px ${INTER}`), document.fonts.load(`500 60px ${INTER}`), document.fonts.load("400 60px Anton")]).catch(() => {});
+  await Promise.all([document.fonts.load(`700 60px ${INTER}`), document.fonts.load(`500 60px ${INTER}`)]).catch(() => {});
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = height;
@@ -117,7 +119,7 @@ export async function drawDayCard({ wins, headline, date, name, share, photo, he
 
   ctx.shadowColor = "rgba(22,18,15,0.35)"; // keeps the words clear on a bright sky
   ctx.shadowBlur = 24;
-  logo(ctx, PAD, edge + 62, 66);
+  logo(ctx, PAD, edge + 62, 57);
   type(ctx, 34, 500);
   ctx.fillStyle = BONE;
   ctx.fillText(format(date, "EEEE d MMMM"), PAD, edge + 124);

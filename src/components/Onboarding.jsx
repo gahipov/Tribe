@@ -105,7 +105,7 @@ export default function Onboarding() {
     <div className="fixed inset-0 z-[80] flex flex-col bg-background">
       <div className="relative h-[34dvh] flex-shrink-0 overflow-hidden bg-primary text-bone">
         <Sky progress={0.1 + step * 0.35} horizon={0.34} className="absolute inset-0" />
-        <TribeLogo className="relative ml-5 text-3xl" dotClassName="bg-sun" style={{ marginTop: "calc(env(safe-area-inset-top) + 1.25rem)" }} />
+        <TribeLogo className="relative ml-5 text-3xl" boltClassName="text-sun" style={{ marginTop: "calc(env(safe-area-inset-top) + 1.25rem)" }} />
       </div>
       <div className="relative -mt-7 flex min-h-0 flex-1 flex-col rounded-t-[26px] bg-background">
         <div className="mx-auto w-full max-w-lg flex-1 overflow-y-auto px-5 pt-7">

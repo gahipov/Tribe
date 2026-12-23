@@ -32,7 +32,7 @@ function Splash({ title, text, action, onAction }) {
     <div className="fixed inset-0 flex flex-col bg-sea text-bone">
       <div className="relative h-[60dvh] flex-shrink-0 overflow-hidden bg-primary">
         <Sky progress={0.35} sunX={0.5} horizon={0.3} className="absolute inset-0" />
-        <TribeLogo className="absolute inset-x-0 top-[22%] justify-center text-[72px]" dotClassName="bg-sun" />
+        <TribeLogo className="absolute inset-x-0 top-[22%] justify-center text-[72px]" boltClassName="text-sun" />
       </div>
       {title && (
         <div className="mx-auto max-w-sm px-6 pt-4 text-center">

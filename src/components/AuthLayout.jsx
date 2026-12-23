@@ -14,7 +14,7 @@ export default function AuthLayout({ title, subtitle, footer, children }) {
       <div className="relative min-h-[300px] flex-1 overflow-hidden bg-primary text-bone">
         <Sky progress={0.12} sunX={0.5} horizon={0.24} className="absolute inset-0" />
         <div className="relative px-5 text-center" style={{ paddingTop: "calc(env(safe-area-inset-top) + 1.25rem)" }}>
-          <TribeLogo className="text-[72px]" dotClassName="bg-sun" />
+          <TribeLogo className="text-[72px]" boltClassName="text-sun" />
           <p className="mt-2 text-lg font-bold">Locked in is more fun.</p>
         </div>
       </div>

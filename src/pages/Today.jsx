@@ -182,7 +182,7 @@ export default function Today() {
         <Sky progress={count / HABITS.length} horizon={0.42} fade={0.36} sunX={0.74} className="absolute inset-0" />
         <div className="relative mx-auto max-w-lg px-5" style={{ paddingTop: "calc(env(safe-area-inset-top) + 0.875rem)" }}>
           <div className="flex items-center justify-between">
-            <TribeLogo className="text-[22px]" dotClassName="bg-sun" />
+            <TribeLogo className="text-[22px]" boltClassName="text-sun" />
             <Link to="/profile" data-tour="me" aria-label="Your profile" className="rounded-full ring-1 ring-white/50 transition active:scale-95"><Avatar src={user?.profile_image} name={user?.full_name} className="h-9 w-9 bg-white/15 text-sm backdrop-blur-md" /></Link>
           </div>
           <p className="mt-5 text-sm font-medium text-bone/80">{format(now, "EEEE d MMMM")}</p>
