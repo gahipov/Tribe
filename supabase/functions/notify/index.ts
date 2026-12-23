@@ -52,7 +52,7 @@ async function send({ token, title, body, path }: Push) {
     if (response.ok) { await response.body?.cancel(); return "sent"; }
     const { reason } = await response.json().catch(() => ({}));
     if (response.status === 410) return "gone";
-    if (reason !== "BadDeviceToken") {
+    if (!["BadDeviceToken", "BadEnvironmentKeyInToken"].includes(reason)) {
       console.error("Apple refused a notification:", response.status, reason);
       return "failed";
     }

@@ -21,6 +21,7 @@ import InviteDialog from "@/components/InviteDialog";
 import TribeChat from "@/components/TribeChat";
 
 const TABS = [{ id: "feed", label: "Feed" }, { id: "people", label: "People" }, { id: "groups", label: "Groups" }, { id: "events", label: "Events" }];
+const SHARING = "Once you connect, you each see when the other trains or finishes their checklist.";
 const FIRST_MESSAGE = "Hey! Let's hit the gym together.";
 // No emails: a request is sent to a person by id
 const REQUEST_FIELDS = "id, from_user_id, to_user_id, status, message";
@@ -308,6 +309,7 @@ export default function Tribe() {
         <>
           {incomingRequests.length > 0 && (
             <Section title="Wants to train with you" className="mb-8 mt-0">
+              <p className="-mt-2 mb-3 text-[15px] text-muted-foreground">{SHARING}</p>
               <Card className="divide-y divide-char/10">
                 {incomingRequests.map(req => (
                   <PersonRow key={req.id} person={req.profiles || {}} note={req.message}>
@@ -462,6 +464,7 @@ export default function Tribe() {
       <Dialog open={!!connectPending} onOpenChange={open => { if (!open) setConnectPending(null); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>Connect with {connectPending?.full_name || "a tribe member"}</DialogTitle></DialogHeader>
+          <p className="text-[15px] text-muted-foreground">{SHARING}</p>
           <Textarea aria-label="Your message" value={connectMessage} onChange={e => setConnectMessage(e.target.value)} rows={3} maxLength={200} />
           <Button size="lg" disabled={!connectMessage.trim() || connectMutation.isPending} onClick={() => connectMutation.mutate({ profile: connectPending, message: connectMessage.trim() })}>{connectMutation.isPending && <Loader2 className="animate-spin" />}Send request</Button>
         </DialogContent>
